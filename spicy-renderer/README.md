@@ -19,6 +19,15 @@ npm run typecheck  # tsc --noEmit
 `dist/` **se commitea compilado**: ningún host compila nada. Después de cambiar algo en `src/`,
 ejecuta `npm run build` y commitea `dist/` y `index.html` (por el `?v=`).
 
+Sin vite instalado (por ejemplo sin acceso a npm) hay una alternativa con esbuild que deja la misma salida:
+`node scripts/build-esbuild.mjs <ruta/a/esbuild> && node scripts/stamp.mjs`.
+
+### Modo "Letras simples" (Simple Lyrics)
+
+`simple: true` sigue la versión actual del AMLL TTML Tool: el borde de relleno de cada palabra y letra se escribe en cada frame
+(parte tenue desde -50 %), sin Web Animations ni "prefill", y las animaciones se dibujan 33,5 ms por detrás del reproductor
+(el scroll sigue al reproductor). Las palabras no rebotan ni brillan, y las letras de palabras largas tienen un efecto más pequeño.
+
 > `.npmrc` fija `legacy-peer-deps=true`: sin él, `npm install` con npm 10.9 falló en este
 > entorno con `Cannot read properties of null (reading 'edgesOut')` (peers opcionales de jsdom).
 
@@ -40,7 +49,8 @@ const r = SpicyRenderer.create(container, {
   getTimeMs: () => nowMs() + lyricsOffsetMs, // tiempo de la LETRA, en ms
   isPlaying: () => clock.playing,
   onSeek: ms => seekTo(ms - lyricsOffsetMs), // ms = tiempo de letra de la línea pulsada
-  // Fase 2 (ya soportadas, sin UI): simple, forceLineSynced, romanized, showTranslation
+  simple: false,    // modo "Letras simples" (Simple Lyrics de Spicy Lyrics): Configuración → Letras en SaltyLyrics
+  // Soportadas, sin UI: forceLineSynced, romanized, showTranslation
 });
 r.render(body);   // body = data.Body de la API; devuelve nº de líneas de letra pintadas
 r.sync();         // llamar cada frame desde TU loop (o sync(tMs))

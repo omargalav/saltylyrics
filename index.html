@@ -5,26 +5,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SaltyLyrics</title>
 <link rel="icon" href="icono.ico" type="image/x-icon">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DynaPuff:wdth,wght@75..100,400..700&display=swap" rel="stylesheet">
 <!-- Renderizador Spicy (opcional): con "Clásico" la app no depende de este archivo. El ?v= lo actualiza `npm run build`. -->
-<link rel="stylesheet" href="spicy-renderer/dist/spicy-renderer.css?v=abd45c7fea">
+<link rel="stylesheet" href="spicy-renderer/dist/spicy-renderer.css?v=6c7de4fde3">
 <style>
   :root{
-    --bg-base: #1c1b17;
-    --accent: #e1c24b;
-    --accent2: #e1c24b;
-    --text: #ffffff;
+    --bg-base: #130f1d;
+    --accent: #e5d4ff;
+    --accent2: #b894f5;
+    --text: #e9e2f5;
     --text-dim: color-mix(in srgb, var(--text) 30%, transparent);
     --text-mid: color-mix(in srgb, var(--text) 62%, transparent);
     --glass: rgba(0,0,0,.32);
     --stroke: rgba(255,255,255,.14);
-    --progress: #e1c24b;
-    --panel-bg: #27241a;   /* tarjetas y menús */
-    --fg: #e4e1d9;         /* texto e íconos de las tarjetas */
-    --gap: 18px;
-    --font-display: "DynaPuff", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --progress: #c4a7f5;
+    --panel-bg: #1f1830;   /* tarjetas y menús */
+    --fg: #f4effa;         /* texto e íconos de las tarjetas */
+    --gap: 16px;
+    --surface: color-mix(in srgb, var(--panel-bg) 68%, transparent);   /* tarjetas translúcidas (vidrio esmerilado) */
+    --surface-border: rgba(214, 192, 255, .12);
+    --font-display: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Roboto, "Noto Sans", sans-serif;
   }
 
   *{ box-sizing:border-box; }
@@ -85,7 +84,9 @@
   /* ---------------------------------------------------------
      APP LAYOUT: sidebar + vistas
   --------------------------------------------------------- */
-  .app-layout{ display:flex; height:100vh; padding:var(--gap); gap:var(--gap); }
+  /* 100vh en celulares incluye el espacio de la barra del navegador y empuja la barra inferior fuera de la pantalla:
+     dvh = alto realmente visible (se ajusta cuando la barra del navegador aparece o se oculta) */
+  .app-layout{ display:flex; height:100vh; height:100dvh; padding:var(--gap); gap:var(--gap); }
 
   /* Barra lateral: tarjeta negra, colapsable con el botón de hamburguesa */
   .sidebar{
@@ -417,9 +418,7 @@
     flex:0 0 auto; width:var(--card-w); height:100%;
     display:flex; flex-direction:column; justify-content:center;
     padding:0 calc(var(--card-w) * .07);
-    background:var(--panel-bg);
-    border-radius:calc(var(--card-w) * .12);
-    overflow:hidden;
+    background:none; position:relative;            /* sin recuadro de color */
   }
   .cover{
     width:100%; aspect-ratio:1/1;
@@ -446,8 +445,9 @@
     display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
   }
   .track-actions{
+    display:none;                                   /* se quitaron los botones ♥ / compartir / ⋮ bajo el título */
     margin-top:calc(var(--card-w) * .07);
-    display:flex; align-items:center; justify-content:center;
+    align-items:center; justify-content:center;
     gap:calc(var(--card-w) * .045);
   }
   .circle-btn{
@@ -505,12 +505,16 @@
     content:"1"; position:absolute; right:.35rem; top:.3rem;
     font-size:.5rem; font-weight:700; line-height:1; color:var(--accent2);
   }
+  /* Pausa/reproducir: mismo diseño que el botón de sincronía (.sync-menu-btn) */
   .play-btn{
-    width:3.1rem; height:3.1rem;
-    background:var(--accent2); color:var(--panel-bg);
+    width:48px; height:48px;
+    background:var(--panel-bg); color:var(--fg);
+    border:1.5px solid color-mix(in srgb, var(--fg) 26%, transparent);
+    box-shadow:0 8px 22px -8px rgba(0,0,0,.8);
   }
-  .play-btn:hover{ background:var(--accent2); transform:scale(1.06); }
-  .play-btn svg{ width:46%; height:46%; fill:none; stroke:none; }
+  .play-btn:hover{ background:color-mix(in srgb, var(--panel-bg) 86%, var(--fg)); }
+  .play-btn:active{ transform:scale(.92); }
+  .play-btn svg{ width:23px; height:23px; fill:none; stroke:none; }
 
   /* Barra de progreso con los tiempos a los lados */
   .seekrow{ display:flex; align-items:center; gap:.7rem; width:100%; max-width:36rem; }
@@ -561,12 +565,8 @@
     clip:rect(0 0 0 0); white-space:nowrap;
   }
 
-  /* Controles que aparecen solo al pasar el cursor por la barra del reproductor
-     (en pantallas táctiles, con el mando de TV o con el teclado quedan visibles) */
-  .controls{ opacity:0; transition:opacity .25s ease; }
-  .playbar:hover .controls, .playbar:focus-within .controls{ opacity:1; }
-  @media (hover:none){ .controls{ opacity:1; } }
-  html.tv-mode .controls{ opacity:1; }
+  /* Los controles (aleatorio, anterior, pausa, siguiente, repetir) están siempre visibles */
+  .controls{ opacity:1; }
 
   /* ---------------------------------------------------------
      PANTALLA COMPLETA (body.fs-mode): solo letra + mini reproductor abajo a la izquierda.
@@ -574,12 +574,17 @@
   --------------------------------------------------------- */
   .fs-toolbar{ display:none; }
   body.fs-mode .fs-toolbar{ display:flex; position:fixed; top:var(--gap); left:var(--gap); gap:.6rem; z-index:55; transition:opacity .3s ease; }
+  /* mismo diseño que el botón de sincronía (.sync-menu-btn) */
   .fs-toolbar .circle-btn{
-    --card-w:300px; width:2.5rem; height:2.5rem; border:none;
-    background:color-mix(in srgb, var(--panel-bg) 55%, transparent);
-    -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px);
+    --card-w:300px; width:48px; height:48px; min-width:0; min-height:0; padding:0; flex:0 0 auto;
+    background:var(--panel-bg); color:var(--fg);
+    border:1.5px solid color-mix(in srgb, var(--fg) 26%, transparent);
+    box-shadow:0 8px 22px -8px rgba(0,0,0,.8);
   }
-  .fs-toolbar .circle-btn svg{ width:48%; height:48%; }
+  .fs-toolbar .circle-btn:hover{ background:color-mix(in srgb, var(--panel-bg) 86%, var(--fg)); }
+  .fs-toolbar .circle-btn:active{ transform:scale(.92); }
+  .fs-toolbar .circle-btn svg{ width:23px; height:23px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+  .fs-toolbar .circle-btn[aria-expanded="true"]{ color:var(--accent2); border-color:var(--accent2); }
   body.fs-mode .sidebar{ display:none; }
   body.fs-mode .app-layout{ padding:0; gap:0; }
   body.fs-mode #view-player.is-visible{ gap:0; }
@@ -776,6 +781,50 @@
     max-width:420px; line-height:1.5;
   }
 
+  /* Pantalla "sin letra" (404 de Spicy Lyrics) */
+  .lyr-nf{
+    position:absolute; inset:0; z-index:3;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    padding:24px; text-align:center; overflow-y:auto;
+  }
+  .lyr-nf[hidden]{ display:none; }
+  /* con la letra en la ventana emergente, aquí solo se ve la tarjeta que lo explica */
+  body.lyrics-popped .lyrics-wrap{ visibility:hidden; }
+  body.lyrics-popped #popoutCard{ visibility:visible; }   /* la tarjeta vive dentro de .lyrics-wrap */
+  body.lyrics-popped #emptyState, body.lyrics-popped #lyrNF{ display:none !important; }
+  .lyr-nf-title{ margin:0 0 16px; font-size:clamp(1.7rem,3.4vw,2.5rem); font-weight:800; letter-spacing:-.02em; line-height:1.15; color:var(--fg); }
+  .lyr-nf-text{ margin:0 0 26px; max-width:640px; font-size:1.05rem; line-height:1.6; color:color-mix(in srgb, var(--fg) 68%, transparent); }
+  .lyr-nf-actions{ display:flex; flex-wrap:wrap; gap:12px; justify-content:center; }
+  .nf-btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:9px;
+    height:48px; padding:0 24px; border-radius:999px; border:1px solid transparent;
+    font:inherit; font-size:.95rem; font-weight:700; text-decoration:none; cursor:pointer;
+    transition:background .15s, transform .12s;
+  }
+  .nf-btn:active{ transform:scale(.97); }
+  .nf-btn-light{ background:#fff; color:#121212; }
+  .nf-btn-light:hover, .nf-btn-light:focus-visible{ background:#e9e9e9; }
+  .nf-btn-discord{ background:#2c1a4c; color:#fff; border-color:rgba(255,255,255,.16); }
+  .nf-btn-discord:hover, .nf-btn-discord:focus-visible{ background:#3c2466; }
+  .lyr-nf-who{ margin:14px 0 0; max-width:520px; font-size:.8rem; line-height:1.45; color:color-mix(in srgb, var(--fg) 55%, transparent); }
+  .lyr-nf-code{ margin:20px 0 0; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.8rem; color:color-mix(in srgb, var(--fg) 45%, transparent); }
+
+  /* Botón de sincronía (mismo diseño en celular y escritorio); abre el menú con el control */
+  .sync-menu-btn{
+    display:flex; align-items:center; justify-content:center;
+    position:absolute; top:12px; left:calc(var(--card-w) * .07); z-index:5;
+    width:48px; height:48px; padding:0; border-radius:50%;
+    background:var(--panel-bg); color:var(--fg); cursor:pointer;
+    border:1.5px solid color-mix(in srgb, var(--fg) 26%, transparent);
+    box-shadow:0 8px 22px -8px rgba(0,0,0,.8); transition:transform .12s;
+  }
+  .sync-menu-btn:active{ transform:scale(.92); }
+  .sync-menu-btn svg{ width:23px; height:23px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+  .sync-menu-btn[aria-expanded="true"]{ color:var(--accent2); border-color:var(--accent2); }
+  .stage.lyrics-only .sync-menu-btn{ display:none; }
+  .page-fab, .page-fab-menu{ display:none; }
+  /* La ventana emergente de letras es solo para escritorio: se oculta en celulares y pantallas táctiles */
+  @media (max-width:780px), (pointer:coarse) and (hover:none){ #popup-btn{ display:none !important; } }
   .lyrics-footer{
     position:absolute; left:0; right:0; bottom:6px; z-index:5;
     display:flex; align-items:flex-end; justify-content:space-between; gap:20px;
@@ -789,10 +838,18 @@
   }
   .offset-box{
     flex:0 0 auto; width:min(250px, 45%);
-    display:flex; flex-direction:column;
+    display:none; flex-direction:column;
     background:var(--panel-bg); border-radius:28px; padding:8px 12px 10px;
   }
+  .offset-box.is-open{
+    display:flex; position:fixed; left:var(--sync-left, 10px); top:var(--sync-top, 84px); z-index:70;
+    width:min(92vw, 360px); padding:12px 14px;
+    border:1px solid color-mix(in srgb, var(--fg) 16%, transparent); box-shadow:0 18px 50px -12px rgba(0,0,0,.85);
+  }
+  /* en modo letra (sin panel de portada) no hay botón: el control queda visible abajo */
+  .stage.lyrics-only .offset-box{ display:flex; }
   .lyrics-attribution a{ color:var(--text-mid); }
+  .lyrics-attribution .attr-avatar{ width:16px; height:16px; margin-right:5px; border-radius:50%; object-fit:cover; vertical-align:-3px; background:rgba(255,255,255,.12); }
 
   a{ color:inherit; }
     :focus-visible{ outline:2px solid var(--accent2); outline-offset:2px; }
@@ -954,9 +1011,73 @@
     .sidebar-nav-item, .sidebar.is-collapsed .sidebar-nav-item{ flex:1; width:auto; height:46px; justify-content:center; padding:0; }
     .nav-label{ display:none !important; }
     .main-content{ height:auto; flex:1; min-height:0; }
-    .stage{ flex-direction:column; justify-content:flex-start; padding:4px 4px 0; gap:8px; }
-    .player{ --card-w:min(280px, 74vw); height:auto; align-self:center; padding:16px calc(var(--card-w) * .07); border-radius:34px; }
-    .cover{ width:44%; align-self:center; }
+    .stage{ flex-direction:column; justify-content:flex-start; padding:0 4px 0; gap:8px; }
+    /* Celular: sin recuadro; portada a la izquierda y nombre a la derecha, arriba */
+    .player{
+      --card-w:min(280px, 74vw);
+      width:100%; height:auto; align-self:stretch;
+      display:grid; grid-template-columns:48px 64px minmax(0, 1fr); align-items:center; column-gap:12px;
+      padding:0 58px 0 10px; background:none; border-radius:0; overflow:visible;   /* 58px a la derecha: espacio para el botón flotante */
+    }
+    .cover{ width:64px; align-self:center; border-radius:14px; box-shadow:0 8px 20px -10px rgba(0,0,0,.8); }
+    .meta{ margin-top:0; min-width:0; text-align:left; }
+    .meta .title{ font-size:1.2rem; line-height:1.2; }
+    .meta .artist{ margin-top:2px; font-size:.92rem; -webkit-line-clamp:1; }
+    .track-actions{ display:none; }
+    /* Celular: sin barra lateral; en su lugar un botón flotante (arriba a la derecha) que pasa a la siguiente sección */
+    .sidebar{ display:none !important; }
+    .page > h2, .page-head{ margin-right:58px; }
+    .page-fab{
+      display:flex; align-items:center; justify-content:center; position:fixed; z-index:65;
+      top:calc(var(--gap) + 8px + env(safe-area-inset-top, 0px)); right:var(--gap);
+      width:48px; height:48px; padding:0; border-radius:50%;
+      background:var(--panel-bg); color:var(--fg); cursor:pointer;
+      border:1.5px solid color-mix(in srgb, var(--fg) 26%, transparent);
+      box-shadow:0 8px 22px -8px rgba(0,0,0,.8); transition:transform .12s;
+    }
+    .page-fab:active{ transform:scale(.92); }
+    .page-fab svg{ width:23px; height:23px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+    .page-fab[aria-expanded="true"]{ color:var(--accent2); border-color:var(--accent2); }
+    /* menú desplegable: un botoncito (solo ícono) por sección */
+    .page-fab-menu{
+      position:fixed; z-index:64; right:var(--gap); flex-direction:column; gap:8px;
+      top:calc(var(--gap) + 8px + 48px + 8px + env(safe-area-inset-top, 0px));
+    }
+    .page-fab-menu.is-open{ display:flex; animation:fabMenuIn .16s ease-out; }
+    @keyframes fabMenuIn{ from{ opacity:0; transform:translateY(-6px); } to{ opacity:1; transform:none; } }
+    .page-fab-menu button{
+      display:flex; align-items:center; justify-content:center; width:48px; height:48px; padding:0; border-radius:50%;
+      background:var(--panel-bg); color:var(--fg); cursor:pointer;
+      border:1.5px solid color-mix(in srgb, var(--fg) 26%, transparent);
+      box-shadow:0 8px 22px -8px rgba(0,0,0,.8);
+    }
+    .page-fab-menu button svg{ width:23px; height:23px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+    .page-fab-menu button.is-current{ color:var(--accent2); border-color:var(--accent2); }
+    body.fs-mode .page-fab, body.fs-mode .page-fab-menu{ display:none !important; }
+    /* Sincronía: botón junto al título que abre un menú (en lugar del recuadro de abajo) */
+    /* mismo diseño que el botón flotante de secciones (.page-fab) */
+    .sync-menu-btn{
+      position:static;
+      display:flex; align-items:center; justify-content:center;
+      width:48px; height:48px; padding:0; border-radius:50%;
+      background:var(--panel-bg); color:var(--fg); cursor:pointer;
+      border:1.5px solid color-mix(in srgb, var(--fg) 26%, transparent);
+      box-shadow:0 8px 22px -8px rgba(0,0,0,.8); transition:transform .12s;
+    }
+    .sync-menu-btn:active{ transform:scale(.92); }
+    .sync-menu-btn svg{ width:23px; height:23px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+    .sync-menu-btn[aria-expanded="true"]{ color:var(--accent2); border-color:var(--accent2); }
+    .offset-box{ display:none; }
+    .offset-box.is-open{
+      display:flex; position:fixed; left:10px; right:10px; top:var(--sync-top, 84px); width:auto; z-index:70;
+      padding:12px 14px 12px; border:1px solid color-mix(in srgb, var(--fg) 16%, transparent);
+      box-shadow:0 18px 50px -12px rgba(0,0,0,.85);
+    }
+    /* en pantalla completa / modo letra no hay botón: el control queda visible abajo como antes */
+    .stage.lyrics-only .offset-box{ display:flex; }
+    .lyr-nf{ justify-content:flex-start; padding:20px 16px 120px; }
+    .lyr-nf-title{ font-size:1.6rem; }
+    .lyr-nf-text{ font-size:.95rem; margin-bottom:18px; }
     .playbar{ grid-template-columns:1fr; padding:.6rem 1rem; border-radius:1.6rem; }
     body.fs-mode .lyrics-col{ flex:1 1 0; }
     body.fs-mode .playbar{ left:16px; right:16px; bottom:16px; width:auto; }
@@ -1039,6 +1160,16 @@
   /* YouTube Music es una función de Developer options: si no está activada, no aparece en Configuración */
   html:not([data-dev-ytm="on"]) #svc-panel, html:not([data-dev-ytm="on"]) [data-dev="ytm"]{ display:none !important; }
   #dev-panel .field-row.actions{ flex-wrap:wrap; margin-top:10px; }
+  /* Modo desarrollador: lo experimental solo se ve si se activó (CSS personalizado, Google Fonts, YouTube Music, depuración) */
+  html:not([data-dev-mode="on"]) [data-devmode]{ display:none !important; }
+  html[data-dev-mode="on"] #devmode-on-panel{ display:none !important; }
+  .cm-backdrop{ position:fixed; inset:0; z-index:200; display:flex; align-items:center; justify-content:center; padding:20px; background:rgba(0,0,0,.62); }
+  .cm-backdrop[hidden]{ display:none; }
+  .cm-card{ width:min(92vw, 480px); max-height:90vh; overflow-y:auto; padding:26px; border-radius:28px; background:var(--panel-bg); color:var(--fg);
+    border:1px solid color-mix(in srgb, var(--fg) 16%, transparent); box-shadow:0 24px 70px -16px rgba(0,0,0,.9); }
+  .cm-card h3{ margin:0 0 12px; font-size:1.25rem; font-weight:700; }
+  .cm-card p{ margin:0 0 22px; font-size:.93rem; line-height:1.6; color:color-mix(in srgb, var(--fg) 82%, transparent); }
+  .cm-actions{ display:flex; flex-wrap:wrap; gap:10px; justify-content:flex-end; }
   #dev-overlay{ position:fixed; left:8px; bottom:8px; z-index:9999; margin:0; padding:8px 10px; max-width:min(94vw, 560px);
     font:11px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color:#d6ffd6; background:rgba(0,0,0,.74);
     border-radius:8px; pointer-events:none; white-space:pre-wrap; word-break:break-word; }
@@ -1061,10 +1192,86 @@
   .upnext-artist{ font-size:.82rem; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--text-mid); }
   @media (prefers-reduced-motion: reduce){ .upnext{ transition:opacity .2s ease, visibility 0s linear .2s; transform:none; } }
   @media (max-width: 700px){ .upnext{ width:clamp(13rem, 62vw, 20rem); } }
+
+  /* =====================================================================
+     DISEÑO: morado suave · Plus Jakarta Sans (autoalojada, sin Google Fonts)
+     Fuente: SIL Open Font License 1.1 (ver fonts/README.txt)
+     ===================================================================== */
+  @font-face{ font-family:"Plus Jakarta Sans"; font-style:normal; font-weight:400; font-display:swap; src:url("fonts/PlusJakartaSans-Regular.woff") format("woff"); }
+  @font-face{ font-family:"Plus Jakarta Sans"; font-style:normal; font-weight:500; font-display:swap; src:url("fonts/PlusJakartaSans-Medium.woff") format("woff"); }
+  @font-face{ font-family:"Plus Jakarta Sans"; font-style:normal; font-weight:600; font-display:swap; src:url("fonts/PlusJakartaSans-SemiBold.woff") format("woff"); }
+  @font-face{ font-family:"Plus Jakarta Sans"; font-style:normal; font-weight:700; font-display:swap; src:url("fonts/PlusJakartaSans-Bold.woff") format("woff"); }
+  @font-face{ font-family:"Plus Jakarta Sans"; font-style:normal; font-weight:800; font-display:swap; src:url("fonts/PlusJakartaSans-ExtraBold.woff") format("woff"); }
+  @font-face{ font-family:"Plus Jakarta Sans"; font-style:italic; font-weight:400; font-display:swap; src:url("fonts/PlusJakartaSans-Italic.woff") format("woff"); }
+
+  /* fondo suave degradado */
+  body{ background:radial-gradient(circle at 15% 15%, #261b3d 0%, var(--bg-base) 65%); }
+  .bg{ background:radial-gradient(circle at 15% 15%, #261b3d 0%, var(--bg-base) 65%); }
+  .bg .blob{ opacity:.28; filter:blur(64px); }
+
+  /* superficies redondeadas y delicadas */
+  .sidebar, .sidebar.is-collapsed, .m3-card, .offset-box, .playbar, .page > h2, .page-head{
+    background:var(--surface);
+    border:1px solid var(--surface-border);
+    border-radius:22px;
+    -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px);
+  }
+  .offset-box.is-open{ background:var(--surface); }
+
+  /* portada y metadatos */
+  .cover{ border-radius:16px; box-shadow:0 12px 28px rgba(8, 5, 15, .45); }
+  .meta{ gap:4px; }
+  .meta .title{ color:var(--fg); font-weight:600; letter-spacing:-.01em; }
+  .meta .artist{ color:rgba(233, 226, 245, .68); font-weight:500; }
+
+  /* navegación lateral limpia */
+  .sidebar-nav-item{
+    border-radius:14px; color:rgba(233, 226, 245, .72);
+    transition:background-color .2s ease, color .2s ease, transform .2s ease;
+  }
+  .sidebar-nav-item:hover{ background:rgba(196, 167, 245, .12); color:var(--fg); }
+  .sidebar-logo, .sidebar-logo-full, .sidebar-logo-mini{ border-radius:14px; }
+
+  /* letras minimalistas con énfasis suave (renderizador Clásico) */
+  .lyrics-wrap[data-renderer="classic"]{ gap:10px; }
+  .lyrics-wrap[data-renderer="classic"] .line{
+    font-size:clamp(1.7rem, 3vw, 2.55rem); line-height:1.32; font-weight:500;
+    color:rgba(233, 226, 245, .34);
+    transition:color .25s ease, transform .25s ease, opacity .25s ease;
+  }
+  .lyrics-wrap[data-renderer="classic"] .line:hover{ color:rgba(233, 226, 245, .65); }
+  .lyrics-wrap[data-renderer="classic"] .line.active{ color:var(--accent); font-weight:600; transform:scale(1.04); }
+  .lyrics-wrap[data-renderer="classic"] .word{ transition:color .18s ease; }
+  .lyrics-wrap[data-renderer="classic"] .bg-row{ opacity:.75; font-size:.9em; }
+  .lyrics-attribution{ color:rgba(233, 226, 245, .5); font-size:.78rem; }
+
+  /* barra de progreso y controles */
+  .seekbar-track{ height:6px; border-radius:999px; background:rgba(214, 192, 255, .16); }
+  .seekbar-fill{ border-radius:999px; background:linear-gradient(90deg, var(--accent2), var(--accent)); }
+  .control-btn{
+    border-radius:12px; color:rgba(233, 226, 245, .78);
+    transition:background-color .2s ease, color .2s ease, transform .15s ease;
+  }
+  .control-btn:hover{ background:rgba(196, 167, 245, .14); color:var(--fg); }
+  .control-btn.is-on{ color:var(--accent2); }
+  .play-btn{ border-radius:50%; color:var(--fg); }   /* pausa: conserva el diseño del botón de sincronía */
+
+  /* controles de ajustes */
+  .pill-btn{
+    border-radius:999px; background:rgba(196, 167, 245, .14);
+    border:1px solid rgba(214, 192, 255, .18); color:var(--fg);
+  }
+  .pill-btn:hover{ background:rgba(196, 167, 245, .24); }
+  .pill-btn.solid{ background:var(--fg); color:var(--panel-bg); border-color:transparent; }
+  .pill-input{
+    border-radius:999px; background:rgba(19, 15, 29, .6);
+    border:1px solid rgba(214, 192, 255, .16); color:var(--fg);
+  }
+  .loader{ border-radius:999px; background:var(--progress); }
 </style>
 <style id="theme-style"></style>
 <script src="config.js"></script>
-<script>try{var d=localStorage.getItem("spicy_dev_ytm")==="1";document.documentElement.dataset.devYtm=d?"on":"";document.documentElement.dataset.service=d&&localStorage.getItem("spicy_service")==="ytm"?"ytm":"spotify";}catch(e){document.documentElement.dataset.service="spotify";}</script>
+<script>try{var dm=localStorage.getItem("spicy_dev_mode")==="1";document.documentElement.dataset.devMode=dm?"on":"";var d=dm&&localStorage.getItem("spicy_dev_ytm")==="1";document.documentElement.dataset.devYtm=d?"on":"";document.documentElement.dataset.service=d&&localStorage.getItem("spicy_service")==="ytm"?"ytm":"spotify";}catch(e){document.documentElement.dataset.service="spotify";}</script>
 <style id="font-css"></style>
 <style id="custom-css"></style>
 </head>
@@ -1287,7 +1494,7 @@
         </div>
       </div>
 
-      <div class="panel">
+      <div class="panel" data-devmode>
         <h3 data-i18n="font.title">Font</h3>
         <div class="m3-card">
         <label class="field-label" for="font-input" data-i18n="font.label">Google Fonts link</label>
@@ -1296,9 +1503,10 @@
           <button class="pill-btn solid" id="font-apply-btn" type="button" data-i18n="font.apply">Apply</button>
         </div>
         <p class="hint" data-i18n-html="font.hint">On <a href="https://fonts.google.com" target="_blank" rel="noopener">fonts.google.com</a> pick a font, press “Get font” → “Get embed code” and paste here the link (or the whole code) it gives you. It is applied to the whole app, lyrics included, and saved in this browser.</p>
+        <p class="hint" data-i18n-html="font.privacy"></p>
         <div class="panel-status" id="font-status" aria-live="polite"></div>
         <div class="field-row actions">
-          <button class="pill-btn" id="font-reset-btn" type="button" data-i18n="font.reset">Use DynaPuff (default)</button>
+          <button class="pill-btn" id="font-reset-btn" type="button" data-i18n="font.reset">Use the default font</button>
         </div>
         </div>
       </div>
@@ -1311,7 +1519,13 @@
           <button class="pill-btn solid" id="renderer-spicy-btn" type="button" aria-pressed="true" data-i18n="lyrics.spicy">Spicy (new)</button>
           <button class="pill-btn" id="renderer-classic-btn" type="button" aria-pressed="false" data-i18n="lyrics.classic">Classic (previous)</button>
         </div>
+        <div id="simple-lyrics-row">
+          <label class="switch-row"><input type="checkbox" id="simple-lyrics-toggle"><span class="switch"></span><span data-i18n="lyrics.simple">Simple Lyrics mode</span></label>
+          <p class="hint" data-i18n="lyrics.simpleDesc">Match Spicy Lyrics' Simple Lyrics mode, with calmer word animations.</p>
+        </div>
         <label class="switch-row"><input type="checkbox" id="lyrics-font-toggle" checked><span class="switch"></span><span data-i18n="lyrics.font">Use the interface font for the lyrics (Spicy)</span></label>
+        <label class="switch-row" data-svc="spotify"><input type="checkbox" id="community-alt-toggle"><span class="switch"></span><span data-i18n="lyrics.communityAlt">Look for community lyrics in other editions of the song</span></label>
+        <p class="hint" data-i18n="lyrics.communityAltHint">Community lyrics belong to one specific edition of a song (single, album…). When Spicy Lyrics answers with Apple Music or Spotify, this searches the other editions of the same song and uses the community lyrics if there are any. It uses more requests of your Spicy Lyrics key (up to 3 extra the first time a song is played; it is remembered afterwards).</p>
         <p class="hint" data-i18n="lyrics.hint">Spicy is the new renderer, derived from the one in Spicy Lyrics and from the AMLL TTML Tool (AGPL-3.0). Classic is the previous one. The change is applied instantly and saved in this browser.</p>
         </div>
       </div>
@@ -1325,7 +1539,7 @@
         </div>
       </div>
 
-      <div class="panel">
+      <div class="panel" data-devmode>
         <h3 data-i18n="css.title">Custom CSS</h3>
         <div class="m3-card">
         <p class="hint" style="margin-top:0" data-i18n="css.hint">Applied instantly and saved in this browser. The base includes commented examples (font, variables, shapes): remove the comment from whatever you want to enable.</p>
@@ -1336,7 +1550,7 @@
         </div>
       </div>
 
-      <div class="panel" id="dev-panel">
+      <div class="panel" id="dev-panel" data-devmode>
         <h3 data-i18n="dev.title">Developer options</h3>
         <div class="m3-card">
         <p class="hint" style="margin-top:0" data-i18n="dev.hint">For developers and testers. Experimental features can change or stop working.</p>
@@ -1347,8 +1561,19 @@
           <button class="pill-btn" id="dev-reload-lyrics-btn" type="button" data-i18n="dev.reloadLyrics">Reload lyrics</button>
           <button class="pill-btn" id="dev-copy-btn" type="button" data-i18n="dev.copy">Copy diagnostics</button>
           <button class="pill-btn" id="dev-reset-btn" type="button" data-i18n="dev.reset">Reset app data</button>
+          <button class="pill-btn" id="dev-off-btn" type="button" data-i18n="devmode.deactivate">Turn off developer mode</button>
         </div>
         <p class="hint" id="dev-info">Version 1.0.0 · build 1 · stable</p>
+        </div>
+      </div>
+
+      <div class="panel" id="devmode-on-panel">
+        <h3 data-i18n="devmode.title">Developer mode</h3>
+        <div class="m3-card">
+        <p class="hint" style="margin-top:0" data-i18n="devmode.hint">Unlocks experimental features: custom CSS, custom fonts from Google Fonts, YouTube Music and diagnostic tools. Hidden by default.</p>
+        <div class="field-row actions">
+          <button class="pill-btn" id="devmode-on-btn" type="button" data-i18n="devmode.activate">Activate developer mode</button>
+        </div>
         </div>
       </div>
       </div>
@@ -1406,6 +1631,7 @@
           <li data-i18n-html="credits.spicy"><strong>Spicy Lyrics</strong> — the synced lyrics are uploaded and synced by people in its community. The credit for each song appears at the bottom of the lyrics. <a href="https://github.com/Spikerko/spicy-lyrics" target="_blank" rel="noopener">github.com/Spikerko/spicy-lyrics</a></li>
           <li data-dev="ytm" data-i18n-html="credits.youtube"><strong>YouTube</strong> — playback comes from YouTube’s embedded player and search from the YouTube Data API v3. <a href="https://developers.google.com/youtube" target="_blank" rel="noopener">developers.google.com/youtube</a></li>
         <li data-dev="ytm" data-i18n-html="credits.lrclib"><strong>LRCLIB</strong> — the synced lyrics for YouTube Music songs. <a href="https://lrclib.net" target="_blank" rel="noopener">lrclib.net</a></li>
+        <li data-i18n-html="credits.jakarta"><strong>Plus Jakarta Sans</strong> — the default font, served from this site (SIL Open Font License 1.1). <a href="https://github.com/tokotype/PlusJakartaSans" target="_blank" rel="noopener">tokotype/PlusJakartaSans</a></li>
         <li data-i18n-html="credits.dynapuff"><strong>DynaPuff</strong> — the default font of the whole app, via Google Fonts. <a href="https://fonts.google.com/specimen/DynaPuff" target="_blank" rel="noopener">fonts.google.com</a></li>
           <li data-i18n-html="credits.lucide"><strong>Lucide</strong> — the Settings icon (ISC license). <a href="https://lucide.dev" target="_blank" rel="noopener">lucide.dev</a></li>
         </ul>
@@ -1443,6 +1669,9 @@
       <div class="stage">
 
         <div class="player">
+          <button class="sync-menu-btn" id="sync-menu-btn" type="button" title="Lyrics sync" data-i18n-title="sync.menu" aria-label="Lyrics sync" data-i18n-aria="sync.menu" aria-haspopup="true" aria-expanded="false" aria-controls="offsetBox">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9 2h6"/></svg>
+          </button>
           <div class="cover" id="coverBox">
             <svg viewBox="0 0 24 24" fill="none"><path d="M9 18V5l12-2v13" stroke="#111" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6" cy="18" r="3" stroke="#111" stroke-width="1.5"/><circle cx="18" cy="16" r="3" stroke="#111" stroke-width="1.5"/></svg>
           </div>
@@ -1468,12 +1697,29 @@
         <div class="lyrics-col">
           <div class="lyrics-wrap" id="lyricsWrap" data-renderer="classic">
             <div class="empty-state" id="emptyState" data-tk="lyr.empty">Search and play a song to see its lyrics.</div>
+            <div class="lyr-nf" id="popoutCard" hidden>
+              <h3 class="lyr-nf-title" data-i18n="popout.title">The lyrics are in the pop-up window</h3>
+              <p class="lyr-nf-text" data-i18n="popout.text"></p>
+              <div class="lyr-nf-actions">
+                <button type="button" class="nf-btn nf-btn-light" id="popoutBack" data-i18n="popout.back">Bring lyrics back</button>
+              </div>
+            </div>
+            <div class="lyr-nf" id="lyrNF" hidden>
+              <h3 class="lyr-nf-title" data-tk="nf.title">No lyrics for this song yet</h3>
+              <p class="lyr-nf-text" data-tk="nf.text"></p>
+              <div class="lyr-nf-actions">
+                <button type="button" class="nf-btn nf-btn-light" id="nfCopy"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span id="nfCopyLabel" data-tk="nf.copy">Copy details</span></button>
+                <a class="nf-btn nf-btn-discord" id="nfDiscord" href="https://discord.com/servers/spicy-lyrics-1369992682214264993" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span data-tk="nf.discord">Get help on Discord</span></a>
+              </div>
+              <p class="lyr-nf-who" data-tk="nf.discordWho"></p>
+              <p class="lyr-nf-code" id="nfCode"></p>
+            </div>
             <div class="lyrics-list" id="lyricsList"></div>
           </div>
 
           <div class="lyrics-footer">
             <div class="lyrics-attribution" id="lyrics-attribution"></div>
-            <div class="offset-box">
+            <div class="offset-box" id="offsetBox">
               <div class="lyrics-offset">
                 <button class="offset-btn" id="offset-minus" title="Delay the lyrics 0.1s" data-i18n-title="offset.minus" aria-label="Delay the lyrics 0.1 seconds" data-i18n-aria="offset.minus.aria">
                   <svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg>
@@ -1533,6 +1779,9 @@
           <button class="icon-btn" id="focus-btn" type="button" title="Lyrics mode (hide the cover)" data-i18n-title="focus.title" aria-label="Lyrics mode" data-i18n-aria="focus.aria" aria-pressed="false">
             <svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>
           </button>
+          <button class="icon-btn" id="popup-btn" type="button" title="Move the lyrics to a pop-up window" data-i18n-title="popup.open" aria-label="Move the lyrics to a pop-up window" data-i18n-aria="popup.open">
+            <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><rect x="11.5" y="12" width="7" height="5" rx="1.2"/></svg>
+          </button>
           <button class="icon-btn" id="queue-btn" data-svc="spotify" type="button" title="Playback queue" data-i18n-title="queue.btn" aria-label="Playback queue" data-i18n-aria="queue.btn">
             <svg viewBox="0 0 24 24"><path d="M21 15V6"/><circle cx="18.5" cy="15.5" r="2.5"/><path d="M12 12H3"/><path d="M16 6H3"/><path d="M12 18H3"/></svg>
           </button>
@@ -1558,6 +1807,9 @@
 
       <!-- Pantalla completa: barra de herramientas (solo visible con body.fs-mode) -->
       <div class="fs-toolbar" id="fs-toolbar">
+        <button class="circle-btn" id="fs-sync-btn" type="button" title="Lyrics sync" data-i18n-title="sync.menu" aria-label="Lyrics sync" data-i18n-aria="sync.menu" aria-haspopup="true" aria-expanded="false" aria-controls="offsetBox">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9 2h6"/></svg>
+        </button>
         <button class="circle-btn" id="fs-playlists-btn" data-svc="spotify" type="button" title="Playlists" aria-label="Go to Playlists" data-i18n-aria="fs.gotoPlaylists">
           <svg viewBox="0 0 24 24"><path d="M21 15V6"/><circle cx="18.5" cy="15.5" r="2.5"/><path d="M12 12H3"/><path d="M16 6H3"/><path d="M12 18H3"/></svg>
         </button>
@@ -1606,12 +1858,18 @@ const LS = {
   favs:     "spicy_favorite_tracks",  // ids de canciones marcadas con ♥ (solo en este navegador)
   volume:   "spicy_volume",           // 0..1
   uiStyle:  "spicy_ui_style",         // "m3" = ya se aplicó la paleta del estilo Material You
+  palette:  "spicy_palette",          // "violet" = ya se aplicó la paleta morada (diseño actual)
   lyricsFont:"spicy_lyrics_font",     // "ui" (fuente de la interfaz) | "spicy" (fuente propia de Spicy)
   renderer: "spicy_lyrics_renderer",  // "spicy" (nuevo) | "classic" (anterior)
   lang:     "spicy_lang",             // "en" (por defecto) | "es"
   font:     "spicy_font",             // enlace de Google Fonts (vacío = DynaPuff)
   service:  "spicy_service",          // "spotify" (por defecto) | "ytm" (YouTube Music)
   ytKey:    "spicy_yt_key",           // API key de YouTube Data v3
+  devMode:  "spicy_dev_mode",         // "1" = modo desarrollador activado (CSS personalizado, Google Fonts, YouTube Music, depuración)
+  simpleLyrics:"spicy_simple_lyrics", // "1" = modo Letras simples (Simple Lyrics de Spicy Lyrics) en el renderizador Spicy
+  communityAlt:"spicy_community_alt", // "1" = buscar letra de la comunidad también en otras ediciones de la canción
+  lyrAlt:   "spicy_lyr_alt",          // caché (solo IDs) de esa búsqueda
+  gfontsAck:"spicy_gfonts_ack",       // "1" = ya viste el aviso de lo que se comparte con Google al usar Google Fonts
   devYtm:   "spicy_dev_ytm",          // "1" = YouTube Music activado en Developer options
   devDebug: "spicy_dev_debug",        // "1" = panel de depuración visible
   upNext:   "spicy_upnext"            // "0" = sin tarjeta "Up next" en pantalla completa
@@ -1659,7 +1917,8 @@ const I18N = {
     "credits.author": "Interface and code: omargalav.",
     "credits.builtWith": "Built with",
     "credits.disclaimer": "Spotify is a trademark of Spotify AB; YouTube and YouTube Music are trademarks of Google LLC. This application is an independent project: it is not affiliated with, sponsored by or endorsed by Spotify, Google, YouTube, Spicy Lyrics or LRCLIB. The music, covers and lyrics belong to their respective owners.",
-    "credits.dynapuff": "<strong>DynaPuff</strong> — the default font of the whole app, via Google Fonts. <a href=\"https://fonts.google.com/specimen/DynaPuff\" target=\"_blank\" rel=\"noopener\">fonts.google.com</a>",
+    "credits.jakarta": "<strong>Plus Jakarta Sans</strong> — the default font, served from this site (SIL Open Font License 1.1). <a href=\"https://github.com/tokotype/PlusJakartaSans\" target=\"_blank\" rel=\"noopener\">tokotype/PlusJakartaSans</a>",
+    "credits.dynapuff": "<strong>Google Fonts</strong> — optional and only in developer mode: if you add a font link, your browser loads it from Google. <a href=\"https://fonts.google.com\" target=\"_blank\" rel=\"noopener\">fonts.google.com</a>",
     "credits.lucide": "<strong>Lucide</strong> — the Settings icon (ISC license). <a href=\"https://lucide.dev\" target=\"_blank\" rel=\"noopener\">lucide.dev</a>",
     "credits.project": "Project",
     "credits.spicy": "<strong>Spicy Lyrics</strong> — the synced lyrics are uploaded and synced by people in its community. The credit for each song appears at the bottom of the lyrics. <a href=\"https://github.com/Spikerko/spicy-lyrics\" target=\"_blank\" rel=\"noopener\">github.com/Spikerko/spicy-lyrics</a>",
@@ -1698,6 +1957,27 @@ const I18N = {
     "lyr.noKey": "Add your Spicy Lyrics Client Key in Settings to see lyrics.",
     "lyr.none": "No lyrics available for this song.",
     "lyr.noneSpicy": "No lyrics available for this song on Spicy Lyrics.",
+    "sync.menu": "Lyrics sync",
+    "popup.open": "Move the lyrics to a pop-up window",
+    "lyrics.simple": "Simple Lyrics mode",
+    "lyrics.simpleDesc": "Match Spicy Lyrics’ Simple Lyrics mode, with calmer word animations.",
+    "lyrics.communityAlt": "Look for community lyrics in other editions of the song",
+    "lyrics.communityAltHint": "Community lyrics belong to one specific edition of a song (single, album…). When Spicy Lyrics answers with Apple Music or Spotify, this searches the other editions of the same song and uses the community lyrics if there are any. It uses more requests of your Spicy Lyrics key (up to 3 extra the first time a song is played; it is remembered afterwards).",
+    "lyr.rateLimited": "Spicy Lyrics is receiving too many requests. Try again in a moment.",
+    "lyr.busy": "Spicy Lyrics is temporarily unavailable. Try again in a moment.",
+    "popout.title": "The lyrics are in the pop-up window",
+    "popout.text": "It stays on top so you can keep following the lyrics while you use other apps. Close it, or press the button, to bring the lyrics back here.",
+    "popout.back": "Bring lyrics back",
+    "popup.blocked": "The browser blocked the pop-up. Allow pop-ups for this site and try again.",
+    "fab.menu": "Sections",
+    "nf.title": "No lyrics for this song yet",
+    "nf.text": "We couldn't find lyrics for this track on Spicy Lyrics, our lyrics provider. New lyrics are added all the time, so check back later. If you know this song has lyrics, copy the details and send them to the Spicy Lyrics community so they can look into it.",
+    "nf.copy": "Copy details",
+    "nf.copied": "Copied!",
+    "nf.copyFail": "Couldn't copy",
+    "nf.discord": "Get help on Discord",
+    "nf.discordWho": "Opens the Spicy Lyrics Discord server (our lyrics provider), not a SaltyLyrics server.",
+    "nf.code": "Code: {c}",
     "lyr.renderError": "The lyrics were downloaded but could not be displayed ({msg}). Check the browser console.",
     "lyr.searching": "Looking for lyrics...",
     "lyrics.classic": "Classic (previous)",
@@ -1848,8 +2128,8 @@ const I18N = {
     "font.ph": "https://fonts.googleapis.com/css2?family=...",
     "font.apply": "Apply",
     "font.hint": "On <a href=\"https://fonts.google.com\" target=\"_blank\" rel=\"noopener\">fonts.google.com</a> pick a font, press “Get font” → “Get embed code” and paste here the link (or the whole code) it gives you. It is applied to the whole app, lyrics included, and saved in this browser.",
-    "font.reset": "Use DynaPuff (default)",
-    "font.default": "Using the default font: DynaPuff.",
+    "font.reset": "Use the default font",
+    "font.default": "Using the default font (Plus Jakarta Sans).",
     "font.current": "Current font: {family}.",
     "font.loading": "Loading font...",
     "font.bad": "That doesn’t look like a Google Fonts link. Copy the link from fonts.google.com (it starts with https://fonts.googleapis.com/css2?family=).",
@@ -1893,8 +2173,20 @@ const I18N = {
     "home.channel.beta": "beta",
     "toast.manualSoon": "The manual isn’t available yet.",
     "spicy.builtin": "This site already includes a Spicy Lyrics key. Paste your own only if you want to use yours instead.",
+    "devmode.title": "Developer mode",
+    "devmode.hint": "Unlocks experimental features: custom CSS, custom fonts from Google Fonts, YouTube Music and diagnostic tools. Hidden by default.",
+    "devmode.activate": "Activate developer mode",
+    "devmode.deactivate": "Turn off developer mode",
+    "devmode.warn.title": "Activate developer mode?",
+    "devmode.warn.text": "Developer mode unlocks experimental features. They may be unstable, may not work, can break the look or behavior of the app, and can change or disappear without notice. Some connect to third parties (for example, Google Fonts shares your IP address with Google). Only continue if you know what you are doing; you can turn it off at any time.",
+    "devmode.warn.ok": "I understand, activate",
+    "modal.cancel": "Cancel",
+    "font.privacy": "<strong>Privacy:</strong> when you apply a Google Fonts link, your browser connects to Google (fonts.googleapis.com and fonts.gstatic.com). Google receives your IP address, your browser and device details (such as user agent and language) and the font you request. SaltyLyrics does not send anything else, and nothing is requested from Google unless you apply a font here. See the <a href=\"https://developers.google.com/fonts/faq/privacy\" target=\"_blank\" rel=\"noopener\">Google Fonts privacy FAQ</a>.",
+    "font.confirm.title": "Load a font from Google?",
+    "font.confirm.text": "Applying this font makes your browser connect to Google Fonts, which will receive your IP address and browser details. If you don’t want that, cancel and keep the default font.",
+    "font.confirm.ok": "Allow and apply",
     "dev.title": "Developer options",
-    "dev.hint": "For developers and testers. Experimental features can change or stop working.",
+    "dev.hint": "Experimental features. They can be unstable, change or stop working at any time.",
     "dev.ytm": "YouTube Music (experimental)",
     "dev.ytm.hint": "Adds YouTube Music as a music service, with search and playback using your own API key. Turn it off to remove it from Settings.",
     "dev.debug": "Show debug overlay",
@@ -1944,7 +2236,8 @@ const I18N = {
     "credits.author": "Interfaz y código: omargalav.",
     "credits.builtWith": "Hecho con",
     "credits.disclaimer": "Spotify es una marca de Spotify AB; YouTube y YouTube Music son marcas de Google LLC. Esta aplicación es un proyecto independiente: no está afiliada, patrocinada ni respaldada por Spotify, Google, YouTube, Spicy Lyrics ni LRCLIB. La música, las portadas y las letras pertenecen a sus respectivos dueños.",
-    "credits.dynapuff": "<strong>DynaPuff</strong> — la fuente predeterminada de toda la app, vía Google Fonts. <a href=\"https://fonts.google.com/specimen/DynaPuff\" target=\"_blank\" rel=\"noopener\">fonts.google.com</a>",
+    "credits.jakarta": "<strong>Plus Jakarta Sans</strong> — la fuente predeterminada, servida desde este mismo sitio (SIL Open Font License 1.1). <a href=\"https://github.com/tokotype/PlusJakartaSans\" target=\"_blank\" rel=\"noopener\">tokotype/PlusJakartaSans</a>",
+    "credits.dynapuff": "<strong>Google Fonts</strong> — opcional y solo en modo desarrollador: si agregas un enlace de fuente, tu navegador la carga desde Google. <a href=\"https://fonts.google.com\" target=\"_blank\" rel=\"noopener\">fonts.google.com</a>",
     "credits.lucide": "<strong>Lucide</strong> — el ícono de Configuración (licencia ISC). <a href=\"https://lucide.dev\" target=\"_blank\" rel=\"noopener\">lucide.dev</a>",
     "credits.project": "Proyecto",
     "credits.spicy": "<strong>Spicy Lyrics</strong> — las letras sincronizadas las suben y sincronizan personas de su comunidad. El crédito de cada canción aparece al pie de la letra. <a href=\"https://github.com/Spikerko/spicy-lyrics\" target=\"_blank\" rel=\"noopener\">github.com/Spikerko/spicy-lyrics</a>",
@@ -1983,6 +2276,27 @@ const I18N = {
     "lyr.noKey": "Agrega tu Client Key de Spicy Lyrics en Configuración para ver letras.",
     "lyr.none": "No hay letra disponible para esta canción.",
     "lyr.noneSpicy": "No hay letra disponible para esta canción en Spicy Lyrics.",
+    "sync.menu": "Sincronía de la letra",
+    "popup.open": "Mover la letra a una ventana emergente",
+    "lyrics.simple": "Letras simples",
+    "lyrics.simpleDesc": "Imita el modo Simple Lyrics de Spicy Lyrics, con animaciones de palabras más suaves.",
+    "lyrics.communityAlt": "Buscar letra de la comunidad en otras ediciones de la canción",
+    "lyrics.communityAltHint": "Las letras de la comunidad pertenecen a una edición concreta de la canción (sencillo, álbum…). Cuando Spicy Lyrics responde con Apple Music o Spotify, esto busca las otras ediciones de la misma canción y usa la letra de la comunidad si existe. Gasta más peticiones de tu clave de Spicy Lyrics (hasta 3 extra la primera vez que suena una canción; después se recuerda).",
+    "lyr.rateLimited": "Spicy Lyrics está recibiendo demasiadas peticiones. Inténtalo de nuevo en un momento.",
+    "lyr.busy": "Spicy Lyrics no está disponible por ahora. Inténtalo de nuevo en un momento.",
+    "popout.title": "La letra está en la ventana emergente",
+    "popout.text": "Se queda encima de las demás para que sigas viendo la letra mientras usas otras apps. Ciérrala, o pulsa el botón, para traer la letra de vuelta aquí.",
+    "popout.back": "Traer la letra de vuelta",
+    "popup.blocked": "El navegador bloqueó la ventana emergente. Permite las ventanas emergentes de este sitio e inténtalo de nuevo.",
+    "fab.menu": "Secciones",
+    "nf.title": "Aún no hay letra para esta canción",
+    "nf.text": "No encontramos la letra de esta canción en Spicy Lyrics, nuestro proveedor de letras. Se agregan letras nuevas todo el tiempo, así que vuelve a revisar más tarde. Si sabes que esta canción tiene letra, copia los detalles y envíalos a la comunidad de Spicy Lyrics para que lo revisen.",
+    "nf.copy": "Copiar detalles",
+    "nf.copied": "¡Copiado!",
+    "nf.copyFail": "No se pudo copiar",
+    "nf.discord": "Pedir ayuda en Discord",
+    "nf.discordWho": "Abre el servidor de Discord de Spicy Lyrics (nuestro proveedor de letras), no un servidor de SaltyLyrics.",
+    "nf.code": "Código: {c}",
     "lyr.renderError": "La letra se descargó pero no se pudo mostrar ({msg}). Revisa la consola del navegador.",
     "lyr.searching": "Buscando letra...",
     "lyrics.classic": "Clásico (anterior)",
@@ -2133,8 +2447,8 @@ const I18N = {
     "font.ph": "https://fonts.googleapis.com/css2?family=...",
     "font.apply": "Aplicar",
     "font.hint": "En <a href=\"https://fonts.google.com\" target=\"_blank\" rel=\"noopener\">fonts.google.com</a> elige una fuente, pulsa «Get font» → «Get embed code» y pega aquí el enlace (o todo el código) que te da. Se aplica a toda la app, letras incluidas, y se guarda en este navegador.",
-    "font.reset": "Usar DynaPuff (predeterminada)",
-    "font.default": "Usando la fuente predeterminada: DynaPuff.",
+    "font.reset": "Usar la fuente predeterminada",
+    "font.default": "Usando la fuente predeterminada (Plus Jakarta Sans).",
     "font.current": "Fuente actual: {family}.",
     "font.loading": "Cargando la fuente...",
     "font.bad": "Eso no parece un enlace de Google Fonts. Copia el enlace de fonts.google.com (empieza con https://fonts.googleapis.com/css2?family=).",
@@ -2178,8 +2492,20 @@ const I18N = {
     "home.channel.beta": "beta",
     "toast.manualSoon": "El manual todavía no está disponible.",
     "spicy.builtin": "Este sitio ya incluye una clave de Spicy Lyrics. Pega la tuya solo si quieres usar la tuya en su lugar.",
+    "devmode.title": "Modo desarrollador",
+    "devmode.hint": "Desbloquea funciones experimentales: CSS personalizado, fuentes de Google Fonts, YouTube Music y herramientas de diagnóstico. Está oculto por defecto.",
+    "devmode.activate": "Activar modo desarrollador",
+    "devmode.deactivate": "Desactivar modo desarrollador",
+    "devmode.warn.title": "¿Activar el modo desarrollador?",
+    "devmode.warn.text": "El modo desarrollador desbloquea funciones experimentales. Pueden ser inestables, no funcionar, romper el aspecto o el comportamiento de la app y cambiar o desaparecer sin aviso. Algunas se conectan con terceros (por ejemplo, Google Fonts comparte tu dirección IP con Google). Continúa solo si sabes lo que haces; puedes desactivarlo cuando quieras.",
+    "devmode.warn.ok": "Entiendo, activar",
+    "modal.cancel": "Cancelar",
+    "font.privacy": "<strong>Privacidad:</strong> al aplicar un enlace de Google Fonts, tu navegador se conecta con Google (fonts.googleapis.com y fonts.gstatic.com). Google recibe tu dirección IP, los datos de tu navegador y dispositivo (como el user agent y el idioma) y la fuente que pides. SaltyLyrics no envía nada más, y no se pide nada a Google a menos que apliques una fuente aquí. Consulta las <a href=\"https://developers.google.com/fonts/faq/privacy\" target=\"_blank\" rel=\"noopener\">preguntas de privacidad de Google Fonts</a>.",
+    "font.confirm.title": "¿Cargar una fuente de Google?",
+    "font.confirm.text": "Al aplicar esta fuente, tu navegador se conectará con Google Fonts, que recibirá tu dirección IP y datos del navegador. Si no quieres eso, cancela y conserva la fuente predeterminada.",
+    "font.confirm.ok": "Permitir y aplicar",
     "dev.title": "Opciones de desarrollador",
-    "dev.hint": "Para desarrolladores y probadores. Las funciones experimentales pueden cambiar o dejar de funcionar.",
+    "dev.hint": "Funciones experimentales. Pueden ser inestables, cambiar o dejar de funcionar en cualquier momento.",
     "dev.ytm": "YouTube Music (experimental)",
     "dev.ytm.hint": "Agrega YouTube Music como servicio de música, con búsqueda y reproducción usando tu propia API key. Desactívala para quitarla de Configuración.",
     "dev.debug": "Mostrar panel de depuración",
@@ -2195,17 +2521,24 @@ const I18N = {
   }
 };
 const I18N_HOOKS = [];
-const SERVICE = lsGet(LS.devYtm) === "1" && lsGet(LS.service) === "ytm" ? "ytm" : "spotify";
+const DEV_MODE = lsGet(LS.devMode) === "1";
+const SERVICE = DEV_MODE && lsGet(LS.devYtm) === "1" && lsGet(LS.service) === "ytm" ? "ytm" : "spotify";
 /* ---- Configuración del despliegue (config.js) ----
    En el repositorio abierto config.js va VACÍO: cada persona pone su propia Client Key en Configuración.
    La versión publicada por el autor puede traer una clave por defecto (se genera al desplegar, ver DEPLOY.md).
    La clave de Configuración, si existe, siempre manda sobre la de config.js. */
 const APP_CONFIG = window.SALTY_CONFIG && typeof window.SALTY_CONFIG === "object" ? window.SALTY_CONFIG : {};
+if (!window.SALTY_CONFIG) console.info("[SaltyLyrics] config.js no definió window.SALTY_CONFIG (no se cargó, no está junto a index.html o tiene un error de sintaxis). Se usan los valores por defecto.");
 function hostAllowed() {
   const list = Array.isArray(APP_CONFIG.allowedHosts) ? APP_CONFIG.allowedHosts : [];
   if (!list.length) return true;                          // sin lista: sin restricción
-  const h = location.hostname.toLowerCase();
-  return list.some(p => { p = String(p).toLowerCase(); return p.startsWith("*.") ? h.endsWith(p.slice(1)) : h === p; });
+  const h = location.hostname.toLowerCase().replace(/^www\./, "");
+  const ok = list.some(p => {
+    p = String(p).trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/^www\./, "");   // tolera "https://", rutas y "www."
+    return p.startsWith("*.") ? (h === p.slice(2) || h.endsWith(p.slice(1))) : h === p;
+  });
+  if (!ok) console.info("[SaltyLyrics] La clave por defecto de config.js no se aplica: el dominio \"" + location.hostname + "\" no está en allowedHosts.");
+  return ok;
 }
 // Solo claves públicas (sl_pk_...) y solo en los dominios permitidos: la secreta (sl_sk_) jamás se usa en el navegador
 const DEFAULT_SPICY_KEY = (typeof APP_CONFIG.spicyKey === "string" && /^sl_pk_/.test(APP_CONFIG.spicyKey.trim()) && hostAllowed())
@@ -2248,8 +2581,8 @@ function setLang(l) {
 }
 
 const DEFAULT_THEME = {
-  panelBg: "#27241a", fg: "#e4e1d9", text: "#ffffff", progress: "#e1c24b",
-  bgBase: "#1c1b17", accent: "#e1c24b", accent2: "#e1c24b",
+  panelBg: "#1f1830", fg: "#f4effa", text: "#e9e2f5", progress: "#c4a7f5",
+  bgBase: "#130f1d", accent: "#e5d4ff", accent2: "#b894f5",
   autoAccent: true,  // resaltado según la portada
   fx: true           // fondo animado
 };
@@ -2261,11 +2594,12 @@ function saveTheme() { lsSet(LS.theme, JSON.stringify(theme)); }
 // Una sola vez: los colores guardados pasan a la paleta del estilo Material You
 // (se conservan el color de la letra, el resaltado automático y el fondo animado).
 // "Restablecer colores" en Configuración vuelve a esta paleta.
-if (lsGet(LS.uiStyle) !== "m3") {
-  const { panelBg, fg, progress, bgBase, accent, accent2 } = DEFAULT_THEME;
-  theme = { ...theme, panelBg, fg, progress, bgBase, accent, accent2 };
+if (lsGet(LS.uiStyle) !== "m3" || lsGet(LS.palette) !== "violet") {
+  const { panelBg, fg, text, progress, bgBase, accent, accent2 } = DEFAULT_THEME;
+  theme = { ...theme, panelBg, fg, text, progress, bgBase, accent, accent2 };
   saveTheme();
   lsSet(LS.uiStyle, "m3");
+  lsSet(LS.palette, "violet");   // una sola vez: quien tenía la paleta anterior pasa a la morada
 }
 function applyTheme() {
   const t = theme;
@@ -2279,9 +2613,9 @@ function applyTheme() {
   }
 }
 applyTheme();
-document.getElementById("custom-css").textContent = lsGet(LS.css) || "";
+document.getElementById("custom-css").textContent = DEV_MODE ? (lsGet(LS.css) || "") : "";   // el CSS personalizado solo se aplica con el modo desarrollador
 
-/* ---- Fuente: DynaPuff por defecto; se puede pegar un enlace de Google Fonts ----
+/* ---- Fuente: la del sistema por defecto (Segoe UI en Windows); en modo desarrollador se puede pegar un enlace de Google Fonts ----
    Acepta la URL (fonts.googleapis.com/css2?family=...), el código <link>/@import que da Google
    o la página de la fuente (fonts.google.com/specimen/...). Solo se admite fonts.googleapis.com. */
 function parseGoogleFont(input) {
@@ -2312,14 +2646,14 @@ function applyFont(f) {
     document.head.appendChild(link);
   }
   link.href = f.url;
-  // DynaPuff queda como respaldo mientras carga la fuente elegida (o si falla)
-  st.textContent = ':root{ --font-display: "' + f.family + '", "DynaPuff", system-ui, -apple-system, "Segoe UI", sans-serif; }';
+  // la fuente del sistema queda como respaldo mientras carga la elegida (o si falla)
+  st.textContent = ':root{ --font-display: "' + f.family + '", "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Roboto, "Noto Sans", sans-serif; }';
 }
 let currentFont = null;
 {
   const saved = lsGet(LS.font);
   const f = saved ? parseGoogleFont(saved) : null;
-  if (f) { currentFont = f; applyFont(f); }
+  if (f && DEV_MODE) { currentFont = f; applyFont(f); }   // sin modo desarrollador no se contacta a Google
 }
 
 /* Modo TV: se activa solo en navegadores de televisión (o con ?tv=1) y se puede
@@ -2331,7 +2665,8 @@ function applyTvMode() { document.documentElement.classList.toggle("tv-mode", tv
 applyTvMode();
 </script>
 <script>applyI18n();</script>
-<script src="spicy-renderer/dist/spicy-renderer.js?v=abd45c7fea" onerror="console.warn('SaltyLyrics: no se pudo cargar spicy-renderer/dist/spicy-renderer.js; se usa el renderizador clásico.')"></script>
+<script src="legal.js"></script>
+<script src="spicy-renderer/dist/spicy-renderer.js?v=6c7de4fde3" onerror="console.warn('SaltyLyrics: no se pudo cargar spicy-renderer/dist/spicy-renderer.js; se usa el renderizador clásico.')"></script>
 <script src="https://sdk.scdn.co/spotify-player.js"></script>
 <script>
 /* ======================================================================
@@ -2358,7 +2693,8 @@ const SCOPES = [
 // Versión que se muestra en Inicio y enlaces a los manuales (uno por idioma).
 // Si un enlace está vacío, el botón avisa que el manual todavía no está disponible.
 const APP_INFO = { version: "1.0.0", build: "1", channel: "stable" };   // channel: "stable" | "beta"
-const MANUAL_URLS = { es: "", en: "" };
+// Ruta relativa a index.html (funciona en la raíz del dominio o en una subcarpeta). La "ñ" va codificada en la URL.
+const MANUAL_URLS = { es: "manuales/inicio/espa%C3%B1ol.pdf", en: "manuales/inicio/english.pdf" };
 
 /* ====================================================================== */
 
@@ -2427,6 +2763,7 @@ function showView(view) {
   if (view === "queue") loadQueue();
   if (view === "home") refreshHomeNote();
   if (view === "settings") scheduleSettingsLayout();
+  if (typeof updateFab === "function") updateFab(view);
   refreshLoader();
 }
 // Solo los botones con data-view navegan (Configuración no hace nada por ahora)
@@ -2627,6 +2964,7 @@ function anchorClock(posMs, playing, at = performance.now()) {
   clock.posMs = posMs;
   clock.at = at;
   clock.playing = playing;
+  if (typeof popupSendClock === "function") popupSendClock();   // ventana emergente de letras (si está abierta)
 }
 function nowMs() {
   let p = clock.posMs;
@@ -2644,7 +2982,12 @@ function applyPlayerState(state, at = performance.now()) {
   if (!track) return;
 
   setTrackInfo(track);
-  fetchAndRenderLyrics(track.id);
+  fetchAndRenderLyrics(track.id, {
+    title: track.name || "",
+    artist: (track.artists && track.artists[0] && track.artists[0].name) || "",
+    durationMs: state.duration || track.duration_ms || 0,
+    linkedId: (track.linked_from && track.linked_from.id) || null    // ID original si Spotify re-enlazó la canción
+  });
 
   currentDurationMs = state.duration;
   timeDurationEl.textContent = formatTime(state.duration);
@@ -2800,6 +3143,7 @@ function setTrackInfo(track) {
   pbTitleEl.textContent = track.name;
   pbArtistEl.textContent = artistsText;
   currentTrack = { id: track.id || null, name: track.name };
+  setTimeout(() => { if (typeof popupSend === "function") popupSend(false); }, 0);   // ventana emergente: título/portada nuevos
   updateBrowserTrack(track, artistsText);
   refreshFavUI();
   if (SERVICE !== "ytm") scheduleQueueRefresh(track.id);
@@ -3147,6 +3491,223 @@ function extractPalette(imgUrl) {
 const lyricsList = $("lyricsList");
 const lyricsWrap = $("lyricsWrap");
 const emptyState = $("emptyState");
+/* Respaldo para navegadores sin unidades dvh: usa el alto visible real */
+if (!(window.CSS && CSS.supports && CSS.supports("height", "100dvh"))) {
+  const appEl = document.querySelector(".app-layout");
+  const fitApp = () => { appEl.style.height = window.innerHeight + "px"; };
+  fitApp(); window.addEventListener("resize", fitApp); window.addEventListener("orientationchange", fitApp);
+}
+const lyrNF = $("lyrNF");
+const nfCodeEl = $("nfCode");
+const nfCopyLabel = $("nfCopyLabel");
+let nfCode = "";
+const NF_CODES = { "lyr.noneSpicy": "lyrics-not-found (404)" };
+function showNotFound(code) {
+  nfCode = code;
+  setTx(nfCodeEl, "nf.code", { c: code });
+  lyrNF.hidden = false;
+}
+function hideNotFound() { lyrNF.hidden = true; }
+function nfDetails() {
+  const id = currentLyricsTrackId || (currentTrack && currentTrack.id) || "";
+  const name = (currentTrack && currentTrack.name) || trackTitleEl.textContent || "";
+  const artist = trackArtistEl.textContent || "";
+  const out = ["SaltyLyrics · missing lyrics report", "Provider: Spicy Lyrics"];
+  if (name) out.push("Song: " + name);
+  if (artist) out.push("Artist: " + artist);
+  if (id) { out.push("Spotify track ID: " + id); out.push("Spotify link: https://open.spotify.com/track/" + id); }
+  out.push("Error: " + nfCode);
+  return out.join("\n");
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch {}
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand("copy"); ta.remove(); return ok;
+  } catch { return false; }
+}
+/* ---- Ventana emergente con la letra (solo escritorio) ----
+   Abre lyrics-popup.html en una ventana aparte con el renderizador de letras y los controles
+   básicos (anterior / pausa / siguiente). Se comunica con esta ventana por BroadcastChannel,
+   que es local al navegador: no se envía nada por internet. */
+var popupWin = null, popupLastSeen = 0, popupRev = 0, popupMsg = null;
+var popupCh = ("BroadcastChannel" in window) ? new BroadcastChannel("saltylyrics-popup") : null;
+var POPUP_VARS = ["--bg-base", "--panel-bg", "--fg", "--text", "--progress", "--accent", "--accent2", "--font-display"];
+// ¿hay una ventana emergente abierta? (la que abrimos aquí, o una que sigue enviando su latido tras recargar esta página)
+function popupAlive() { return !!popupCh && ((popupWin && !popupWin.closed) || (Date.now() - popupLastSeen < 8000)); }
+function popupUI() {   // mientras la letra está en la ventana emergente, aquí se muestra una tarjeta en su lugar
+  const on = popupAlive();
+  document.body.classList.toggle("lyrics-popped", on);
+  $("popoutCard").hidden = !on;
+}
+function popupClockPayload() {
+  return {
+    posMs: clock.posMs, playing: clock.playing,
+    epochAt: Date.now() - (performance.now() - clock.at),   // instante absoluto: performance.now() es distinto en cada ventana
+    durationMs: currentDurationMs, offsetMs: lyricsOffsetMs
+  };
+}
+function popupBtns() { return { prev: !prevBtn.disabled, next: !nextBtn.disabled, play: !togglePlayBtn.disabled }; }
+function popupSend(withBody) {
+  if (!popupAlive()) return;
+  const cs = getComputedStyle(document.documentElement), vars = {};
+  POPUP_VARS.forEach(k => { const v = cs.getPropertyValue(k).trim(); if (v) vars[k] = v; });
+  const m = {
+    t: "full", lang: LANG, vars, rev: popupRev, simple: simpleLyricsSetting,
+    track: { title: trackTitleEl.textContent, artist: trackArtistEl.textContent, cover: currentCoverUrl || "" },
+    clock: popupClockPayload(), btn: popupBtns()
+  };
+  if (withBody) { m.body = currentLyricsBody || null; m.msg = popupMsg; }
+  try { popupCh.postMessage(m); } catch {}
+}
+function popupSendClock() {
+  if (!popupAlive()) return;
+  try { popupCh.postMessage({ t: "clock", clock: popupClockPayload(), btn: popupBtns() }); } catch {}
+}
+function popupLyricsChanged(msg) { popupRev++; popupMsg = msg; popupSend(true); }
+if (popupCh) {
+  popupCh.onmessage = e => {
+    const m = e.data;
+    if (!m || typeof m !== "object") return;
+    if (m.t === "hello") { popupLastSeen = Date.now(); popupUI(); popupSend(true); }
+    else if (m.t === "ping") { popupLastSeen = Date.now(); popupUI(); }
+    else if (m.t === "popup-closed") { popupLastSeen = 0; popupUI(); }
+    else if (m.t === "cmd") {
+      const b = m.cmd === "prev" ? prevBtn : m.cmd === "next" ? nextBtn : m.cmd === "toggle" ? togglePlayBtn : null;
+      if (b && !b.disabled) b.click();
+    }
+    else if (m.t === "seek" && Number.isFinite(m.ms)) seekTo(m.ms - lyricsOffsetMs);
+  };
+  setInterval(() => { popupUI(); popupSend(false); }, 2000);        // reajuste periódico (colores, tiempo) y estado de la ventana
+  window.addEventListener("pagehide", () => { try { popupCh.postMessage({ t: "bye" }); } catch {} });
+  popupCh.postMessage({ t: "main-ready" });                        // si la ventana emergente ya estaba abierta, se reconecta
+}
+function closeLyricsPopup() {
+  try { if (popupWin && !popupWin.closed) popupWin.close(); } catch {}
+  if (popupCh) { try { popupCh.postMessage({ t: "close" }); } catch {} }
+  popupWin = null; popupLastSeen = 0; popupUI();
+}
+function popupOnClosed() { popupWin = null; popupLastSeen = 0; popupUI(); }
+async function openLyricsPopup() {
+  if (popupWin && !popupWin.closed) { try { popupWin.focus(); } catch {} return; }
+  const w = 460, hgt = 720, url = new URL("lyrics-popup.html", location.href).href;
+  // 1) Picture-in-Picture de documentos (Chrome/Edge de escritorio): una ventana que se queda SIEMPRE ENCIMA,
+  //    así la letra sigue a la vista aunque cambies de app. Dentro va la página lyrics-popup.html.
+  if ("documentPictureInPicture" in window) {
+    try {
+      const pip = await window.documentPictureInPicture.requestWindow({ width: w, height: hgt });
+      pip.document.title = "SaltyLyrics";
+      const st = pip.document.createElement("style");
+      st.textContent = "html,body{margin:0;height:100%;background:#130f1d;overflow:hidden}iframe{display:block;border:0;width:100%;height:100%}";
+      pip.document.head.appendChild(st);
+      const fr = pip.document.createElement("iframe");
+      fr.src = url; fr.title = "SaltyLyrics";
+      pip.document.body.appendChild(fr);
+      pip.addEventListener("pagehide", popupOnClosed);
+      popupWin = pip; popupUI();
+      return;
+    } catch (err) { console.warn("SaltyLyrics: Picture-in-Picture no disponible; se usa una ventana emergente normal.", err); }
+  }
+  // 2) Ventana emergente normal (Firefox, Safari de escritorio u otros)
+  const left = Math.max(0, Math.round((window.screen.availWidth - w) / 2));
+  const top = Math.max(0, Math.round((window.screen.availHeight - hgt) / 2));
+  popupWin = window.open(url, "saltylyrics-lyrics", `popup=yes,width=${w},height=${hgt},left=${left},top=${top}`);
+  if (!popupWin) { showToast("popup.blocked"); return; }
+  try { popupWin.focus(); } catch {}
+  popupUI();
+}
+$("popup-btn").addEventListener("click", openLyricsPopup);
+$("popoutBack").addEventListener("click", closeLyricsPopup);
+
+/* Celular: botón flotante con menú desplegable de secciones (sustituye a la barra lateral) */
+var fabEl = document.createElement("button");
+fabEl.id = "page-fab"; fabEl.className = "page-fab"; fabEl.type = "button";
+fabEl.setAttribute("aria-haspopup", "true"); fabEl.setAttribute("aria-expanded", "false");
+var fabMenu = document.createElement("div");
+fabMenu.className = "page-fab-menu"; fabMenu.id = "page-fab-menu";
+document.body.append(fabEl, fabMenu);
+const FAB_GRID_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.8"/></svg>';
+function fabItems() {   // secciones del menú, en orden; se omiten las que no aplican al servicio activo
+  return [...document.querySelectorAll(".sidebar-nav-item[data-view]")]
+    .filter(b => !b.dataset.svc || b.dataset.svc === document.documentElement.dataset.service);
+}
+function fabCurrentView() { const v = document.querySelector(".view.is-visible"); return v ? v.id.replace(/^view-/, "") : "home"; }
+function fabName(item) { return ((item.querySelector(".nav-label") || item).textContent || "").trim(); }
+function closeFabMenu() { fabMenu.classList.remove("is-open"); fabEl.setAttribute("aria-expanded", "false"); }
+function updateFab(view) {
+  closeFabMenu();
+  const cur = view || fabCurrentView();
+  const items = fabItems();
+  const curItem = items.find(b => b.dataset.view === cur);
+  const curSvg = curItem && curItem.querySelector("svg");
+  fabEl.innerHTML = curSvg ? curSvg.outerHTML : FAB_GRID_ICON;            // ícono de la sección actual
+  const label = tx("fab.menu") + (curItem ? ": " + fabName(curItem) : "");
+  fabEl.setAttribute("aria-label", label); fabEl.title = label;
+  fabMenu.innerHTML = "";
+  items.forEach(item => {                                                  // un botoncito (solo ícono) por sección
+    const b = document.createElement("button");
+    const name = fabName(item);
+    b.type = "button"; b.dataset.view = item.dataset.view;
+    b.innerHTML = item.querySelector("svg").outerHTML;
+    b.setAttribute("aria-label", name); b.title = name;
+    if (item.dataset.view === cur) { b.classList.add("is-current"); b.setAttribute("aria-current", "page"); }
+    fabMenu.appendChild(b);
+  });
+}
+fabEl.addEventListener("click", e => {
+  e.stopPropagation();
+  if (fabMenu.classList.contains("is-open")) { closeFabMenu(); return; }
+  if (typeof closeSyncMenu === "function") closeSyncMenu();                // no dejar dos menús abiertos
+  fabMenu.classList.add("is-open"); fabEl.setAttribute("aria-expanded", "true");
+});
+fabMenu.addEventListener("click", e => {
+  const b = e.target.closest("button[data-view]"); if (!b) return;
+  const same = b.dataset.view === fabCurrentView();
+  closeFabMenu();
+  if (!same) { showView(b.dataset.view); window.scrollTo(0, 0); }
+});
+document.addEventListener("click", e => {
+  if (fabMenu.classList.contains("is-open") && !fabMenu.contains(e.target) && !fabEl.contains(e.target)) closeFabMenu();
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeFabMenu(); });
+window.matchMedia("(min-width: 781px)").addEventListener("change", closeFabMenu);
+updateFab();
+I18N_HOOKS.push(() => updateFab());
+
+/* Menú de sincronía: lo abre el botón del panel de la portada o el de la barra de pantalla completa */
+var syncBtn = $("sync-menu-btn");
+var fsSyncBtn = $("fs-sync-btn");
+var offsetBoxEl = $("offsetBox");
+var syncBtns = [syncBtn, fsSyncBtn];
+function closeSyncMenu() {
+  if (!offsetBoxEl || !syncBtns) return;
+  offsetBoxEl.classList.remove("is-open");
+  syncBtns.forEach(b => b && b.setAttribute("aria-expanded", "false"));
+}
+function toggleSyncMenu(btn) {
+  if (offsetBoxEl.classList.contains("is-open")) { closeSyncMenu(); return; }
+  const phone = window.matchMedia("(max-width: 780px)").matches;
+  const r = btn.getBoundingClientRect();
+  // celular (panel normal): debajo de la fila de arriba; en los demás casos, justo debajo del botón
+  const top = (phone && btn === syncBtn) ? btn.closest(".player").getBoundingClientRect().bottom : r.bottom;
+  offsetBoxEl.style.setProperty("--sync-top", Math.round(top + 8) + "px");
+  if (!phone) offsetBoxEl.style.setProperty("--sync-left", Math.round(Math.max(12, Math.min(r.left, window.innerWidth - 372))) + "px");
+  offsetBoxEl.classList.add("is-open");
+  btn.setAttribute("aria-expanded", "true");
+}
+syncBtns.forEach(b => b.addEventListener("click", e => { e.stopPropagation(); toggleSyncMenu(b); }));
+document.addEventListener("click", e => {
+  if (offsetBoxEl.classList.contains("is-open") && !offsetBoxEl.contains(e.target) && !syncBtns.some(b => b.contains(e.target))) closeSyncMenu();
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeSyncMenu(); });
+window.matchMedia("(min-width: 781px)").addEventListener("change", closeSyncMenu);
+$("nfCopy").addEventListener("click", async () => {
+  const ok = await copyText(nfDetails());
+  setTx(nfCopyLabel, ok ? "nf.copied" : "nf.copyFail");
+  setTimeout(() => setTx(nfCopyLabel, "nf.copy"), 1800);
+});
 /* ---- Indicador de carga: "Cargando..." (barra ping-pong, arriba a la derecha) ----
    Aparece mientras algo se carga (letra, playlists, búsqueda, conexión) y también
    durante los silencios largos entre líneas de la letra (en el reproductor). */
@@ -3173,9 +3734,11 @@ function searchTracks() { return withLoading("search", searchTracksInner)(); }
 function loadPlaylists() { return withLoading("playlists", loadPlaylistsInner)(); }
 function loadMoreTracks() { return withLoading("playlists", loadMoreTracksInner)(); }
 function exchangeCodeForToken(code) { return withLoading("auth", exchangeCodeForTokenInner)(code); }
-function fetchAndRenderLyrics(trackId) {
+function fetchAndRenderLyrics(trackId, meta) {
   if (!trackId || trackId === currentLyricsTrackId) return Promise.resolve();
-  return withLoading("lyrics", fetchAndRenderLyricsInner)(trackId);
+  if (meta) lastLyricsMeta = { id: trackId, ...meta };
+  const m = meta || (lastLyricsMeta && lastLyricsMeta.id === trackId ? lastLyricsMeta : null);
+  return withLoading("lyrics", fetchAndRenderLyricsInner)(trackId, m);
 }
 const lyricsAttributionEl = $("lyrics-attribution");
 
@@ -3189,6 +3752,7 @@ let currentLyricsTrackId = null;
    "classic" = el renderizador anterior (el código de más abajo, sin cambios)
    Interfaz común: render(body) · sync(t) · destroy(). */
 let lyricsRendererSetting = lsGet(LS.renderer) === "classic" ? "classic" : "spicy"; // por defecto: spicy
+let simpleLyricsSetting = lsGet(LS.simpleLyrics) === "1";   // modo Letras simples (solo con el renderizador Spicy)
 let spicy = null;              // instancia activa de SpicyRenderer (o null)
 let spicyFailed = false;       // si falla una vez, no se reintenta hasta que el usuario lo vuelva a elegir
 let currentLyricsBody = null;  // última letra recibida: permite cambiar de renderizador sin volver a pedirla
@@ -3219,6 +3783,7 @@ const offsetSlider = $("offset-slider");
 function applyLyricsOffset(ms, save = true) {
   ms = Math.max(-OFFSET_MAX_MS, Math.min(OFFSET_MAX_MS, Math.round(ms / OFFSET_STEP_MS) * OFFSET_STEP_MS));
   lyricsOffsetMs = ms;
+  if (typeof popupSendClock === "function") popupSendClock();
   if (save) lsSet(LS.offset, String(ms));
   offsetSlider.value = ms / 1000;
   const pct = ((ms + OFFSET_MAX_MS) / (2 * OFFSET_MAX_MS)) * 100;
@@ -3244,29 +3809,45 @@ const toMs = s => Math.round((s || 0) * 1000);
 function showLyricsMessage(key, vars) {
   destroySpicy();
   currentLyricsBody = null;
+  popupLyricsChanged(NF_CODES[key] ? tx("nf.title") : tx(key, vars));
   lyricsList.innerHTML = "";
   lines = [];
   activeIndex = -1;
   lyricsWrap.classList.remove("is-static");
   loaderGap = false;
   refreshLoader();
+  if (NF_CODES[key]) {
+    emptyState.style.display = "none";
+    showNotFound(NF_CODES[key]);
+    return;
+  }
+  hideNotFound();
   setTx(emptyState, key, vars);
   emptyState.style.display = "flex";
 }
 
 let attrBody = null;
+function attrAvatar(url) {
+  if (typeof url !== "string" || !/^https:\/\//.test(url)) return null;
+  const img = document.createElement("img");
+  img.className = "attr-avatar"; img.alt = ""; img.width = 16; img.height = 16;
+  img.loading = "lazy"; img.decoding = "async"; img.referrerPolicy = "no-referrer";
+  img.src = url.replace(/([?&])size=\d+/, "$1size=64");     // 64 px bastan para un avatar de 16 px
+  img.addEventListener("error", () => img.remove());
+  return img;
+}
 function renderAttribution(body) {
   attrBody = body;
   lyricsAttributionEl.textContent = "";
   const add = t => lyricsAttributionEl.append(t);
-  const person = p => {
+  const person = p => {                           // avatar + nombre (con enlace si la API da url)
     if (!p || !p.username) return;
-    if (p.url) {
-      const a = document.createElement("a");
-      a.href = p.url; a.target = "_blank"; a.rel = "noopener";
-      a.textContent = p.username;
-      lyricsAttributionEl.append(a);
-    } else add(p.username);
+    const holder = p.url ? document.createElement("a") : document.createElement("span");
+    if (p.url) { holder.href = p.url; holder.target = "_blank"; holder.rel = "noopener"; }
+    const av = attrAvatar(p.avatar);
+    if (av) holder.append(av);
+    holder.append(p.username);
+    lyricsAttributionEl.append(holder);
   };
   if (body.source === "spicy_lyrics") {
     const attr = body.UploadAttribution || {};
@@ -3404,69 +3985,147 @@ function renderLyricsClassic(body) {
 
   if (!lines.length) { showLyricsMessage("lyr.none"); return; }
 
-  emptyState.style.display = "none";
+  emptyState.style.display = "none"; hideNotFound();
   loaderGap = false;
   refreshLoader();
   positionLines();
   syncLyrics(nowMs() + lyricsOffsetMs);
 }
 
-async function fetchLyricsById(id) {
-  return fetch(`https://api.spicylyrics.org/v1/lyrics/${id}`, {
-    headers: { Authorization: "Bearer " + SPICY_KEY }
-  });
+/* =====================================================================
+   API de Spicy Lyrics v1 — capa reescrita según developers.spicylyrics.org
+   · GET /v1/lyrics/{id}: id = ID de Spotify (lo preferible), ISRC o ID de Apple Music. Devuelve la mejor
+     letra según una jerarquía fija: comunidad → Apple Music → Spotify. NO se puede pedir ni excluir una
+     fuente: se mira el campo body.source de la respuesta (nunca se asume nada de la canción).
+   · Una letra de la comunidad pertenece a UNA edición (un ID de Spotify). Si el ID que suena no es esa
+     edición, la API contesta con Apple Music/Spotify aunque la de la comunidad exista en otra edición.
+     Con el ID de Spotify se encuentra lo que con ISRC / ID de Apple Music a veces no.
+   · Búsqueda: GET /v1/tracks/search → resultados con "variants" (otras ediciones) y "tier" de coincidencia.
+     Cuenta como una petición. Solo se confía en tier exact/likely, y se compara la duración (cada versión
+     tiene tiempos distintos).
+   · Errores: 400 id inválido · 401/403 clave u origen · 404 sin letra · 429 límite · 500/502/503 servicio.
+   ===================================================================== */
+const SPICY_API = "https://api.spicylyrics.org/v1";
+const SPICY_ID_RE = /^(?:[A-Za-z0-9]{22}|[A-Za-z]{2}[A-Za-z0-9]{3}[0-9]{7}|[0-9]{1,20})$/;   // Spotify, ISRC o Apple Music
+const SPICY_MAX_WAIT_S = 8;                    // si la API pide esperar más que esto, no se reintenta
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function spicyFetch(path, signal) {
+  const res = await fetch(SPICY_API + path, { headers: { Authorization: "Bearer " + SPICY_KEY }, signal });
+  let data = null;
+  try { data = await res.json(); } catch {}
+  const ra = parseInt(res.headers.get("Retry-After") || "", 10);
+  return { status: res.status, ok: res.ok, data, retryAfter: Number.isFinite(ra) ? ra : null };
+}
+// Una sola repetición cuando la API pide esperar un momento (429/502/503) y la espera es corta.
+async function spicyCall(path, signal) {
+  let r = await spicyFetch(path, signal);
+  if ((r.status === 429 || r.status === 502 || r.status === 503) && (r.retryAfter == null ? 2 : r.retryAfter) <= SPICY_MAX_WAIT_S) {
+    await sleep(Math.max(r.retryAfter == null ? 2 : r.retryAfter, 1) * 1000);
+    if (signal && signal.aborted) throw new DOMException("Aborted", "AbortError");
+    r = await spicyFetch(path, signal);
+  }
+  return r;
+}
+function spicyLyrics(id, signal) {
+  if (!SPICY_ID_RE.test(id || "")) return Promise.resolve({ status: 400, ok: false, data: null, retryAfter: null });
+  return spicyCall("/lyrics/" + id, signal);
+}
+const isCommunity = r => !!(r && r.ok && r.data && r.data.Body && r.data.Body.source === "spicy_lyrics");
+
+/* ---- Opcional: letra de la comunidad en OTRAS ediciones (Configuración → Letras) ---- */
+const communityAltOn = () => lsGet(LS.communityAlt) === "1";
+const ALT_TTL_FOUND = 7 * 24 * 3600 * 1000, ALT_TTL_NONE = 24 * 3600 * 1000;   // se recuerda 7 días si se halló, 24 h si no
+const ALT_MAX_ENTRIES = 300, ALT_MAX_LOOKUPS = 2;
+let altBackoffUntil = 0;                       // si la API pide calma (429/503), no hay búsquedas extra un rato
+function altCacheLoad() { try { return JSON.parse(lsGet(LS.lyrAlt) || "{}") || {}; } catch { return {}; } }
+function altCacheGet(id) {
+  const e = altCacheLoad()[id];
+  return e && Date.now() - e.t <= (e.id ? ALT_TTL_FOUND : ALT_TTL_NONE) ? e : null;
+}
+function altCacheSet(id, altId) {
+  const all = altCacheLoad();
+  all[id] = { id: altId || null, t: Date.now() };
+  const keys = Object.keys(all);
+  if (keys.length > ALT_MAX_ENTRIES) keys.sort((a, b) => all[a].t - all[b].t).slice(0, keys.length - ALT_MAX_ENTRIES).forEach(k => delete all[k]);
+  try { lsSet(LS.lyrAlt, JSON.stringify(all)); } catch {}
+}
+async function findCommunityElsewhere(trackId, meta, signal, skipIds) {
+  if (Date.now() < altBackoffUntil) return null;
+  const cached = altCacheGet(trackId);
+  if (cached) {
+    if (!cached.id) return null;
+    const r = await spicyLyrics(cached.id, signal);
+    return isCommunity(r) ? r : null;
+  }
+  if (!meta || !meta.title) return null;
+  const q = new URLSearchParams({ title: meta.title });
+  if (meta.artist) q.set("artist", meta.artist);
+  if (meta.durationMs) q.set("duration", (meta.durationMs / 1000).toFixed(3));
+  const sr = await spicyFetch("/tracks/search?" + q, signal);       // 1 petición
+  if (sr.status === 429 || sr.status === 503) { altBackoffUntil = Date.now() + Math.min(Math.max(sr.retryAfter || 30, 5), 120) * 1000; return null; }
+  if (!sr.ok) return null;
+  const top = sr.data && sr.data.Body && sr.data.Body.results && sr.data.Body.results[0];
+  if (!top || (top.tier !== "exact" && top.tier !== "likely")) return null;
+  const want = meta.durationMs ? meta.durationMs / 1000 : 0;
+  const near = d => !want || !Number.isFinite(d) || Math.abs(d - want) <= 1.5;   // misma versión = misma duración
+  const cands = [];
+  const add = (id, d) => { if (id && near(d) && ![trackId, ...skipIds].includes(id) && !cands.includes(id)) cands.push(id); };
+  add(top.id, top.duration);
+  (top.variants || []).forEach(v => add(v.id, v.duration));
+  const results = await Promise.all(cands.slice(0, ALT_MAX_LOOKUPS).map(id => spicyLyrics(id, signal).then(r => ({ id, r })).catch(() => null)));
+  const ok = results.filter(Boolean);
+  if (ok.some(x => x.r.status === 429 || x.r.status === 503)) { altBackoffUntil = Date.now() + 30000; return null; }
+  const hit = ok.find(x => isCommunity(x.r));
+  altCacheSet(trackId, hit ? hit.id : null);
+  return hit ? hit.r : null;
 }
 
-// Spotify a veces "re-enlaza" un track por licenciamiento regional: si existe
-// linked_from.id, lo usamos como respaldo para buscar la letra.
-async function getLinkedFromId(id) {
-  try {
-    const res = await fetch(`https://api.spotify.com/v1/tracks/${id}`, {
-      headers: await authHeaders()
-    });
-    if (!res.ok) return null;
-    return (await res.json()).linked_from?.id || null;
-  } catch { return null; }
-}
-
-async function fetchAndRenderLyricsInner(trackId) {
+let lyricsAbort = null, lastLyricsMeta = null;
+async function fetchAndRenderLyricsInner(trackId, meta) {
   if (!trackId || trackId === currentLyricsTrackId) return;
   currentLyricsTrackId = trackId;
   lyricsSyncType = null;
   attrBody = null;
   lyricsAttributionEl.textContent = "";
   showLyricsMessage("lyr.searching");
+  if (lyricsAbort) lyricsAbort.abort();
+  const ctl = lyricsAbort = new AbortController();
 
   if (SERVICE === "ytm") { await fetchYtLyrics(trackId); return; }
-
-  if (!SPICY_KEY) {
-    showLyricsMessage("lyr.noKey");
-    return;
-  }
+  if (!SPICY_KEY) { showLyricsMessage("lyr.noKey"); return; }
 
   try {
-    let res = await fetchLyricsById(trackId);
-    if (res.status === 404) {
-      const linkedId = await getLinkedFromId(trackId);
-      if (linkedId && linkedId !== trackId) res = await fetchLyricsById(linkedId);
+    // 1) El ID de Spotify que suena
+    let best = await spicyLyrics(trackId, ctl.signal);
+    const linkedId = meta && meta.linkedId && meta.linkedId !== trackId ? meta.linkedId : null;
+    // 2) Spotify "re-enlazó" la canción por licenciamiento: la de la comunidad puede estar bajo el ID original
+    if (linkedId && !isCommunity(best) && best.status !== 401 && best.status !== 403) {
+      const r2 = await spicyLyrics(linkedId, ctl.signal);
+      if (isCommunity(r2) || (!best.ok && r2.ok)) best = r2;
     }
-    if (trackId !== currentLyricsTrackId) return; // el usuario cambió de canción
-    if (res.status === 404) { showLyricsMessage("lyr.noneSpicy"); return; }
-    if (res.status === 401 || res.status === 403) { showLyricsMessage("lyr.badKey"); return; }
-    if (!res.ok) { showLyricsMessage("lyr.loadError", { status: res.status }); return; }
+    // 3) Opcional: otras ediciones de la misma canción
+    if (!isCommunity(best) && communityAltOn() && best.status !== 401 && best.status !== 403 && best.status !== 400) {
+      const alt = await findCommunityElsewhere(trackId, meta, ctl.signal, linkedId ? [linkedId] : []);
+      if (alt) best = alt;
+    }
+    if (trackId !== currentLyricsTrackId) return;   // el usuario cambió de canción
 
-    const data = await res.json();
-    if (trackId !== currentLyricsTrackId) return;
+    if (best.status === 404) { showLyricsMessage("lyr.noneSpicy"); return; }
+    if (best.status === 401 || best.status === 403) { showLyricsMessage("lyr.badKey"); return; }
+    if (best.status === 429) { showLyricsMessage("lyr.rateLimited"); return; }
+    if (best.status === 500 || best.status === 502 || best.status === 503) { showLyricsMessage("lyr.busy"); return; }
+    if (!best.ok || !best.data || !best.data.Body) { showLyricsMessage("lyr.loadError", { status: best.status }); return; }
     try {
-      renderLyrics(data.Body);
+      renderLyrics(best.data.Body);
     } catch (err) {
-      console.error("Spicy Lyrics: la letra llegó pero no se pudo mostrar", err, data);
+      console.error("Spicy Lyrics: la letra llegó pero no se pudo mostrar", err, best.data);
       showLyricsMessage("lyr.renderError", { msg: err.message });
     }
   } catch (err) {
+    if (err && err.name === "AbortError") return;   // se canceló por cambio de canción
     console.error("Spicy Lyrics: error de red", err);
-    if (trackId === currentLyricsTrackId)
-      showLyricsMessage("lyr.netError");
+    if (trackId === currentLyricsTrackId) showLyricsMessage("lyr.netError");
   }
 }
 
@@ -3618,6 +4277,7 @@ function renderLyrics(body) {
   if (body && !(body.Content || []).some(e => e && e.Lead))
     console.warn("SaltyLyrics: formato de letra no reconocido. Tipo:", body.Type, "· claves:", Object.keys(body), "· primera entrada:", (body.Content || body.Lines || [])[0]);
   currentLyricsBody = body;
+  popupLyricsChanged(null);
   lyricsSyncType = body.Type;
   // Letra sin sincronía (Static): siempre con el manejo clásico (.is-static), con cualquier ajuste.
   if (lyricsRendererSetting === "spicy" && body.Type !== "Static" && !spicyFailed) {
@@ -3629,6 +4289,7 @@ function renderLyrics(body) {
         spicy = window.SpicyRenderer.create(lyricsWrap, {
           getTimeMs: () => nowMs() + lyricsOffsetMs,
           isPlaying: () => clock.playing,
+          simple: simpleLyricsSetting,     // Configuración → Letras → Letras simples
           // el tiempo de la línea es tiempo de LETRA (ya incluye el offset): se resta para obtener la posición del reproductor
           onSeek: ms => seekTo(ms - lyricsOffsetMs)
         });
@@ -3636,7 +4297,7 @@ function renderLyrics(body) {
       lyricsWrap.dataset.renderer = "spicy";
       renderAttribution(body);
       if (!spicy.render(body)) { showLyricsMessage("lyr.none"); return; }
-      emptyState.style.display = "none";
+      emptyState.style.display = "none"; hideNotFound();
       loaderGap = false;   // los puntos de interludio ya los dibuja Spicy
       refreshLoader();
       return;
@@ -4006,10 +4667,19 @@ function syncRendererUI() {
   rendererSpicyBtn.setAttribute("aria-pressed", String(spicyOn));
   rendererClassicBtn.classList.toggle("solid", !spicyOn);
   rendererClassicBtn.setAttribute("aria-pressed", String(!spicyOn));
+  $("simple-lyrics-row").hidden = !spicyOn;     // "Letras simples" solo existe en el renderizador Spicy
 }
 rendererSpicyBtn.addEventListener("click", () => setLyricsRenderer("spicy"));
 rendererClassicBtn.addEventListener("click", () => setLyricsRenderer("classic"));
 syncRendererUI();
+const simpleLyricsToggle = $("simple-lyrics-toggle");
+simpleLyricsToggle.checked = simpleLyricsSetting;
+simpleLyricsToggle.addEventListener("change", () => {
+  simpleLyricsSetting = simpleLyricsToggle.checked;
+  if (simpleLyricsSetting) lsSet(LS.simpleLyrics, "1"); else lsDel(LS.simpleLyrics);
+  destroySpicy();                                              // el modo se fija al crear la instancia
+  if (currentLyricsBody) renderLyrics(currentLyricsBody);     // se vuelve a pintar la misma letra, sin pedirla otra vez
+});
 const lyricsFontToggle = $("lyrics-font-toggle");
 lyricsFontToggle.checked = lyricsWrap.dataset.lyricsFont === "ui";
 lyricsFontToggle.addEventListener("change", () => {
@@ -4405,6 +5075,7 @@ volumeBtn.addEventListener("click", () => {
 // Pantalla completa: solo letra + mini reproductor (con el renderizador y el fondo actuales)
 const fullscreenBtn = $("fullscreen-btn");
 function setFsMode(on) {
+  closeSyncMenu();
   document.body.classList.toggle("fs-mode", on);
   if (!on) document.body.classList.remove("fs-clean", "fs-awake");
   requestAnimationFrame(positionLines);
@@ -4434,7 +5105,7 @@ $("fs-expand-btn").addEventListener("click", () => {
 });
 // ocultar controles: se muestran de nuevo al mover el ratón
 let fsWakeTimer;
-$("fs-hide-btn").addEventListener("click", () => document.body.classList.toggle("fs-clean"));
+$("fs-hide-btn").addEventListener("click", () => { closeSyncMenu(); document.body.classList.toggle("fs-clean"); });
 document.addEventListener("mousemove", () => {
   if (!document.body.classList.contains("fs-clean")) return;
   document.body.classList.add("fs-awake");
@@ -5239,6 +5910,55 @@ if ("ResizeObserver" in window) {
 window.addEventListener("resize", scheduleSettingsLayout);
 I18N_HOOKS.push(scheduleSettingsLayout);                          // otro idioma = otros largos de texto
 
+/* ---- Ventana de confirmación reutilizable ---- */
+let cmEl = null;
+function askConfirm({ title, text, ok }) {
+  return new Promise(resolve => {
+    if (!cmEl) {
+      cmEl = document.createElement("div");
+      cmEl.className = "cm-backdrop"; cmEl.hidden = true;
+      cmEl.setAttribute("role", "dialog"); cmEl.setAttribute("aria-modal", "true"); cmEl.setAttribute("aria-labelledby", "cm-title");
+      cmEl.innerHTML = '<div class="cm-card"><h3 id="cm-title"></h3><p id="cm-text"></p><div class="cm-actions"><button type="button" class="pill-btn" id="cm-cancel"></button><button type="button" class="pill-btn solid" id="cm-ok"></button></div></div>';
+      document.body.appendChild(cmEl);
+    }
+    const prevFocus = document.activeElement;
+    cmEl.querySelector("#cm-title").textContent = tx(title);
+    cmEl.querySelector("#cm-text").textContent = tx(text);
+    cmEl.querySelector("#cm-cancel").textContent = tx("modal.cancel");
+    cmEl.querySelector("#cm-ok").textContent = tx(ok);
+    const done = v => {
+      cmEl.hidden = true;
+      cmEl.removeEventListener("click", onBackdrop);
+      document.removeEventListener("keydown", onKey, true);
+      cmEl.querySelector("#cm-cancel").onclick = cmEl.querySelector("#cm-ok").onclick = null;
+      if (prevFocus && prevFocus.focus) prevFocus.focus();
+      resolve(v);
+    };
+    const onBackdrop = e => { if (e.target === cmEl) done(false); };
+    const onKey = e => { if (e.key === "Escape") { e.stopPropagation(); done(false); } };
+    cmEl.addEventListener("click", onBackdrop);
+    document.addEventListener("keydown", onKey, true);
+    cmEl.querySelector("#cm-cancel").onclick = () => done(false);
+    cmEl.querySelector("#cm-ok").onclick = () => done(true);
+    cmEl.hidden = false;
+    cmEl.querySelector("#cm-cancel").focus();   // por seguridad, el foco empieza en "Cancelar"
+  });
+}
+
+/* ---- Modo desarrollador: activar / desactivar ---- */
+$("devmode-on-btn").addEventListener("click", async () => {
+  const ok = await askConfirm({ title: "devmode.warn.title", text: "devmode.warn.text", ok: "devmode.warn.ok" });
+  if (!ok) return;
+  lsSet(LS.devMode, "1");
+  try { sessionStorage.setItem("spicy_reopen", "settings"); } catch {}
+  location.reload();
+});
+$("dev-off-btn").addEventListener("click", () => {
+  lsDel(LS.devMode);
+  try { sessionStorage.setItem("spicy_reopen", "settings"); } catch {}
+  location.reload();
+});
+
 /* ---- Developer options ---- */
 const devYtmToggle = $("dev-ytm-toggle"), devDebugToggle = $("dev-debug-toggle");
 devYtmToggle.checked = lsGet(LS.devYtm) === "1";
@@ -5291,10 +6011,19 @@ function setDevOverlay(on) {
   if (on) { devFrames = 0; devFpsAt = performance.now(); devTextAt = 0; requestAnimationFrame(devOverlayTick); }
 }
 devDebugToggle.checked = lsGet(LS.devDebug) === "1";
-setDevOverlay(devDebugToggle.checked);
+setDevOverlay(devDebugToggle.checked && DEV_MODE);
 devDebugToggle.addEventListener("change", () => {
   if (devDebugToggle.checked) lsSet(LS.devDebug, "1"); else lsDel(LS.devDebug);
   setDevOverlay(devDebugToggle.checked);
+});
+
+const communityAltToggle = $("community-alt-toggle");
+communityAltToggle.checked = communityAltOn();
+communityAltToggle.addEventListener("change", () => {
+  if (communityAltToggle.checked) lsSet(LS.communityAlt, "1"); else lsDel(LS.communityAlt);
+  const id = currentLyricsTrackId;               // vuelve a pedir la letra de la canción actual
+  currentLyricsTrackId = null;
+  if (id) fetchAndRenderLyrics(id);
 });
 
 $("dev-reload-lyrics-btn").addEventListener("click", () => {
@@ -5450,6 +6179,11 @@ async function submitFont() {
   if (!raw) { resetFont(); return; }
   const f = parseGoogleFont(raw);
   if (!f) { setTx(fontStatus, "font.bad"); return; }
+  if (lsGet(LS.gfontsAck) !== "1") {   // primera vez: avisar qué se comparte con Google
+    const ok = await askConfirm({ title: "font.confirm.title", text: "font.confirm.text", ok: "font.confirm.ok" });
+    if (!ok) return;
+    lsSet(LS.gfontsAck, "1");
+  }
   setTx(fontStatus, "font.loading");
   fontApplyBtn.disabled = true;
   try {

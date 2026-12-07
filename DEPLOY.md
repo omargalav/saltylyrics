@@ -97,3 +97,54 @@ Si no, vacía `spicy-renderer/src/fonts.css`, borra los `.woff2` y reconstruye; 
 ## Opcional (no creado, solo si lo apruebas)
 Un workflow de GitHub Actions que ejecute `npm ci && npm run build` y falle si `dist/` o `index.html` quedaron
 desactualizados respecto a `src/`.
+
+## Legal (Términos, Privacidad, Cookies) — `legal.js`
+
+`legal.js` agrega la vista **Legal** (Términos de uso · Política de privacidad · Cookies y almacenamiento, en EN/ES),
+el aviso de privacidad de primera visita y el botón «Borrar mis datos». Se carga desde `index.html` justo antes de la lógica principal.
+
+**Antes de publicar, edita el objeto `LEGAL` al inicio de `legal.js`:**
+- `email` (obligatorio): correo real de contacto. Mientras diga `REEMPLAZA@...` la consola avisa.
+- `repoUrl`: URL pública de tu código (la AGPL §13 lo exige; también cubre el pendiente de la sección «Licencia»).
+- `country`: país para la cláusula de ley aplicable (vacío = texto genérico). `address`: domicilio, si tu ley lo pide.
+- `updated`: cámbiala cada vez que modifiques los textos.
+
+**Fuente y Google Fonts:** la fuente predeterminada es la del sistema (`Segoe UI` en Windows, con respaldo `system-ui`, Roboto, etc.).
+La app **no contacta a Google por defecto**. Google Fonts solo se usa en **modo desarrollador** (Configuración → «Activar modo desarrollador»,
+que muestra una advertencia) y, al aplicar un enlace de fuente por primera vez, la app avisa qué se comparte con Google (IP y datos del navegador).
+El CSS personalizado también vive en modo desarrollador y solo se aplica con él activado. Por eso el aviso de la primera visita es solo informativo.
+
+**Enlaces directos** (útiles para el formulario de Spotify Developer y para pie de página): `https://tu-dominio/#privacy`, `#terms`, `#cookies`.
+
+**Si cambias la app, actualiza los textos:** nuevos servicios externos, nuevas claves en localStorage, analíticas, anuncios, cuentas o un backend
+cambian lo que dice la política. Si algún día añades analíticas, anuncios, cuentas o un backend, actualiza también `legal.js` y el aviso.
+
+## Fuente y diseño (morado suave · Plus Jakarta Sans)
+
+La app usa **Plus Jakarta Sans autoalojada**: los archivos están en `fonts/` (conversiones `.woff` de los `.ttf` originales) y se cargan
+desde tu mismo sitio, **sin Google Fonts**. Sube la carpeta `fonts/` junto con `index.html`.
+Licencia SIL OFL 1.1: agrega el `OFL.txt` de la descarga original dentro de `fonts/` (ver `fonts/README.txt`).
+La paleta por defecto es morada; quien tenía guardada la paleta amarilla anterior pasa a la morada una sola vez (se conservan el resto de ajustes).
+
+## Ventana emergente de letras (`lyrics-popup.html`)
+
+En escritorio, el botón de la barra del reproductor mueve la letra grande a una ventana aparte, con los controles básicos
+(anterior / pausa / siguiente). En Chrome y Edge usa Picture-in-Picture de documentos (la ventana se queda siempre encima);
+en otros navegadores abre una ventana emergente normal. Mientras está abierta, la app muestra una tarjeta con el botón
+«Traer la letra de vuelta». Sube `lyrics-popup.html` junto con `index.html` (usa `spicy-renderer/` y `fonts/` por rutas relativas).
+Se comunica con la app por BroadcastChannel (local al navegador); no hace ninguna petición por su cuenta.
+No se muestra en celulares ni en pantallas táctiles.
+
+## API de Spicy Lyrics (capa reescrita según developers.spicylyrics.org)
+
+`GET /v1/lyrics/{id}` con el ID de Spotify; la API decide la fuente (comunidad → Apple Music → Spotify) y la app se guía por `body.source`.
+Manejo de 400/401/403/404/429/5xx (una repetición si `Retry-After` es corto), IDs validados, y créditos con avatar (los avatares vienen de
+`cdn.discordapp.com`; ya está en la Política de privacidad). Configuración → Letras → «Buscar letra de la comunidad en otras ediciones»
+(apagado por defecto) usa `GET /v1/tracks/search` y gasta más peticiones: ver el texto de esa opción.
+
+## Modo «Letras simples» y compilación del renderizador
+
+Configuración → Letras → **Letras simples** (solo aparece con el renderizador Spicy; también se aplica a la ventana emergente de letras).
+Sigue la versión actual del AMLL TTML Tool (Simple Lyrics de Spicy Lyrics): relleno de palabras y letras escrito en cada frame, sin rebote ni brillo.
+`spicy-renderer/dist/` va compilado en el repositorio. Si cambias algo en `spicy-renderer/src/`: `npm run build` (vite), o sin vite:
+`node spicy-renderer/scripts/build-esbuild.mjs <ruta/a/esbuild> && node spicy-renderer/scripts/stamp.mjs`.

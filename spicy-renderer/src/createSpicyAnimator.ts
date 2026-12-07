@@ -11,7 +11,7 @@
 import { findSpicyActiveIndex } from "./active-line";
 import { lineGlowSpline } from "./animation-curves";
 import { progressAt, Spring, stateAt } from "./math";
-import type { SpicyLine, SpicyToken } from "./model";
+import type { SpicyLine } from "./model";
 import { keyFor } from "./model";
 import { createTokenAnimator } from "./token-animation";
 export type SpringSet = {
@@ -20,10 +20,8 @@ export type SpringSet = {
 	glow: Spring;
 	opacity: Spring;
 };
-export type SlmAnimation = {
-	animation?: Animation;
-	phase: "idle" | "pre" | "fill" | "sung";
-};
+/** Spicy dibuja el modo Simple Lyrics 33,5 ms por detrás del reproductor; el scroll sí sigue al reproductor. */
+const SIMPLE_LYRICS_LAG = 33.5;
 
 interface AnimationContext {
 	lines: SpicyLine[];
@@ -32,7 +30,6 @@ interface AnimationContext {
 	wordNodes: Map<string, HTMLElement>;
 	springs: Map<string, SpringSet>;
 	lineGlowSprings: Map<string, Spring>;
-	slmAnimations: Map<string, SlmAnimation>;
 	lastTime: { current: number };
 	/** ¿Está sonando? Con false los springs saltan al objetivo (snap). */
 	isPlaying: () => boolean;
@@ -44,7 +41,6 @@ export function createSpicyAnimator({
 	wordNodes,
 	springs,
 	lineGlowSprings,
-	slmAnimations,
 	lastTime,
 	isPlaying,
 }: AnimationContext) {
@@ -52,7 +48,7 @@ export function createSpicyAnimator({
 		const snap = seeked || !isPlaying();
 		const dt = (now - lastTime.current) / 1000;
 		lastTime.current = now;
-		const time = seconds * 1000;
+		const time = seconds * 1000 - (simple ? SIMPLE_LYRICS_LAG : 0);
 		const activeIndex = findSpicyActiveIndex(lines, time);
 		for (let i = 0; i < lines.length; i++) {
 			const line = lines[i];
@@ -125,111 +121,15 @@ export function createSpicyAnimator({
 							: wordState === "sung"
 								? 1
 								: 0;
-					const slmStateFor = (nodeKey: string) => {
-						let result = slmAnimations.get(nodeKey);
-						if (!result) {
-							result = { phase: "idle" };
-							slmAnimations.set(nodeKey, result);
-						}
-						return result;
-					};
-					const pinSlmGradient = (
-						nodeKey: string,
-						node: HTMLElement | undefined,
-						position: "-50%" | "100%",
-					) => {
-						if (!node) return;
-						const animation = slmStateFor(nodeKey);
-						const phase = position === "100%" ? "sung" : "idle";
-						if (animation.phase === phase) return;
-						animation.animation?.cancel();
-						animation.animation = undefined;
-						animation.phase = phase;
-						node.style.setProperty("--spicy-slm-gradient-position", position);
-					};
-					const runSlmAnimation = (
-						nodeKey: string,
-						node: HTMLElement | undefined,
-						phase: "pre" | "fill",
-						duration: number,
-						elapsed: number,
-					) => {
-						if (!node || !simple) return;
-						const animation = slmStateFor(nodeKey);
-						if (animation.phase !== phase || !animation.animation) {
-							animation.animation?.cancel();
-							node.style.removeProperty("--spicy-slm-gradient-position");
-							animation.phase = phase;
-							animation.animation = node.animate(
-								phase === "fill"
-									? [
-											{ "--spicy-slm-gradient-position": "-27.5%" },
-											{ "--spicy-slm-gradient-position": "100%" },
-										]
-									: [
-											{ "--spicy-slm-gradient-position": "-50%" },
-											{ "--spicy-slm-gradient-position": "-27.5%" },
-										],
-								{
-									duration: Math.max(0, duration),
-									easing: "linear",
-									fill: "forwards",
-								},
-							);
-						}
-						animation.animation?.pause();
-						if (animation.animation)
-							animation.animation.currentTime = Math.max(
-								0,
-								Math.min(duration, elapsed),
-							);
-					};
-					const prefillToken = (
-						next: SpicyToken | undefined,
-						nextIndex: number,
-					) => {
-						if (
-							!next ||
-							stateAt(time, next.startTime, next.endTime) !== "not-sung"
-						)
-							return;
-						const nextKey = keyFor(line, next, nextIndex);
-						if (next.letters) {
-							for (let index = 0; index < next.letters.length; index++) {
-								const letterStart =
-									next.startTime +
-									index *
-										((next.endTime - next.startTime) / next.letters.length);
-								runSlmAnimation(
-									`${nextKey}:${letterStart}`,
-									wordNodes.get(`${nextKey}:${letterStart}`),
-									"pre",
-									125,
-									125 - (letterStart - time),
-								);
-							}
-						} else
-							runSlmAnimation(
-								nextKey,
-								wordNodes.get(nextKey),
-								"pre",
-								125,
-								125 - (next.startTime - time),
-							);
-					};
 					const { animateNode, animateHeldGroup, animateHeldLetters } =
 						createTokenAnimator({
 							springs,
 							wordNodes,
-							word,
 							wordState,
 							simple,
 							snap,
 							dt,
 							time,
-							prefillNext: () => prefillToken(line.words[wi + 1], wi + 1),
-							runSlmAnimation,
-							pinSlmGradient,
 						});
 					if (line.isDotLine)
 						animateNode(

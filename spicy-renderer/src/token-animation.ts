@@ -6,6 +6,8 @@
  * src/components/SpicyLyrics/token-animation.ts
  * Ported to TypeScript + plain DOM for SaltyLyrics.
  * Changes: component refs → plain Maps; animation math untouched.
+ * Modo simple (Simple Lyrics): sincronizado con la versión actual del TTML Tool: el borde de relleno de cada
+ * palabra/letra se escribe en cada frame (sin Web Animations ni "prefill").
  * Licensed AGPL-3.0-or-later (see LICENSE).
  */
 import {
@@ -31,39 +33,42 @@ import type { SpicyToken } from "./model";
 interface TokenAnimationContext {
 	springs: Map<string, SpringSet>;
 	wordNodes: Map<string, HTMLElement>;
-	word: SpicyToken;
 	wordState: "not-sung" | "active" | "sung";
 	simple: boolean;
 	snap: boolean;
 	dt: number;
 	time: number;
-	prefillNext: () => void;
-	runSlmAnimation: (
-		key: string,
-		node: HTMLElement | undefined,
-		phase: "pre" | "fill",
-		duration: number,
-		elapsed: number,
-	) => void;
-	pinSlmGradient: (
-		key: string,
-		node: HTMLElement | undefined,
-		position: "-50%" | "100%",
-	) => void;
 }
+
+/**
+ * Dónde queda el borde de relleno de una palabra, en %. Spicy lo escribe en cada frame a partir del progreso
+ * de la palabra, también en Simple Lyrics: ahí la parte tenue empieza más a la izquierda (-50% en vez de -20%).
+ */
+export function wordGradientAt(
+	state: "not-sung" | "active" | "sung",
+	progress: number,
+	simple: boolean,
+) {
+	const rest = simple ? -50 : -20;
+	return state === "active"
+		? rest + 120 * progress
+		: state === "sung"
+			? 100
+			: rest;
+}
+
+/** La variable CSS que lee el degradado de palabras y letras de cada modo. */
+const gradientProperty = (simple: boolean) =>
+	simple ? "--spicy-slm-gradient-position" : "--gradient-position";
 
 export function createTokenAnimator({
 	springs,
 	wordNodes,
-	word,
 	wordState,
 	simple,
 	snap,
 	dt,
 	time,
-	prefillNext,
-	runSlmAnimation,
-	pinSlmGradient,
 }: TokenAnimationContext) {
 	const animateNode = (
 		nodeKey: string,
@@ -127,26 +132,11 @@ export function createTokenAnimator({
 			? `translate3d(0, calc(var(--line-size) * ${currentY}), 0)`
 			: `translate3d(0, ${currentY}em, 0)`;
 		node.style.scale = String(currentScale);
-		if (!isDot) {
-			if (simple) {
-				const duration = word.endTime - word.startTime;
-				if (wordState === "active") {
-					runSlmAnimation(
-						nodeKey,
-						node,
-						"fill",
-						duration,
-						time - word.startTime,
-					);
-					if (time >= word.startTime + duration * 0.6 - 22) prefillNext();
-				} else
-					pinSlmGradient(nodeKey, node, wordState === "sung" ? "100%" : "-50%");
-			} else
-				node.style.setProperty(
-					"--gradient-position",
-					`${wordState === "active" ? -20 + 120 * p : wordState === "sung" ? 100 : -20}%`,
-				);
-		}
+		if (!isDot)
+			node.style.setProperty(
+				gradientProperty(simple),
+				`${wordGradientAt(wordState, p, simple)}%`,
+			);
 		node.style.setProperty(
 			"--shadow-blur",
 			`${4 + (letter ? 12 : isDot ? 6 : 2) * currentGlow}px`,
@@ -213,13 +203,6 @@ export function createTokenAnimator({
 					);
 		const letterScale = simple ? simpleLetterScaleSpline : letterScaleSpline;
 		const letterY = simple ? simpleLetterYSpline : letterYSpline;
-		const wordDuration = word.endTime - word.startTime;
-		if (
-			simple &&
-			groupState === "active" &&
-			time >= word.startTime + wordDuration * 0.845 - 130
-		)
-			prefillNext();
 		for (let index = 0; index < letterInfo.length; index++) {
 			const { start, end } = letterInfo[index];
 			const nodeKey = `${rootKey}:${start}`;
@@ -294,16 +277,7 @@ export function createTokenAnimator({
 								: simple
 									? -50
 									: -20;
-			if (simple) {
-				if (letterState === "active")
-					runSlmAnimation(nodeKey, node, "fill", end - start, time - start);
-				else
-					pinSlmGradient(
-						nodeKey,
-						node,
-						letterState === "sung" ? "100%" : "-50%",
-					);
-			} else node.style.setProperty("--gradient-position", `${gradient}%`);
+			node.style.setProperty(gradientProperty(simple), `${gradient}%`);
 			node.style.transform = `translateY(${currentY * 2}em)`;
 			node.style.scale = String(currentScale);
 			node.style.setProperty("--shadow-blur", `${4 + 12 * currentGlow}px`);

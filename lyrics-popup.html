@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SaltyLyrics</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="spicy-renderer/dist/spicy-renderer.css">
+<style>
+  @font-face{ font-family:"Plus Jakarta Sans"; font-style:normal; font-weight:500; font-display:swap; src:url("fonts/PlusJakartaSans-Medium.woff") format("woff"); }
+  @font-face{ font-family:"Plus Jakarta Sans"; font-style:normal; font-weight:600; font-display:swap; src:url("fonts/PlusJakartaSans-SemiBold.woff") format("woff"); }
+  @font-face{ font-family:"Plus Jakarta Sans"; font-style:normal; font-weight:700; font-display:swap; src:url("fonts/PlusJakartaSans-Bold.woff") format("woff"); }
+
+  :root{
+    /* se sobrescriben con los colores reales de la app (ver mensajes de la ventana principal) */
+    --bg-base:#130f1d; --panel-bg:#1f1830; --fg:#f4effa; --text:#e9e2f5;
+    --progress:#c4a7f5; --accent:#e5d4ff; --accent2:#b894f5;
+    --font-display:"Plus Jakarta Sans","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Roboto,"Noto Sans",sans-serif;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ height:100%; margin:0; }
+  body{
+    font-family:var(--font-display); color:var(--text); overflow:hidden;
+    background:radial-gradient(circle at 15% 15%, #261b3d 0%, var(--bg-base) 65%);
+    display:flex; flex-direction:column;
+  }
+  .bg{ position:fixed; inset:0; z-index:0; overflow:hidden; pointer-events:none; }
+  .bg img{ width:100%; height:100%; object-fit:cover; transform:scale(1.35); filter:blur(60px) saturate(1.2) brightness(.42); opacity:0; transition:opacity .6s; }
+  .bg img.is-on{ opacity:1; }
+  header, main, footer{ position:relative; z-index:1; }
+
+  header{ display:flex; align-items:center; gap:12px; padding:14px 16px 6px; min-height:0; }
+  .cover{ flex:0 0 auto; width:52px; height:52px; border-radius:14px; background:#a6a6a6 center/cover no-repeat; box-shadow:0 8px 22px -8px rgba(0,0,0,.8); }
+  .meta{ min-width:0; }
+  .title{ font-weight:700; font-size:1rem; line-height:1.25; color:var(--fg); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .artist{ font-weight:500; font-size:.85rem; color:rgba(233,226,245,.68); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+  main{ flex:1 1 auto; min-height:0; }
+  .lyrics-wrap{ position:absolute; inset:0; overflow:hidden; }
+  .lyrics-wrap[data-lyrics-font="ui"]{ --spicy-font:var(--font-display); }
+  .empty{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:24px; text-align:center; font-size:1rem; line-height:1.5; color:rgba(233,226,245,.6); }
+  .static{ position:absolute; inset:0; overflow-y:auto; padding:24px 22px 40px; }
+  .static p{ margin:0 0 .9em; font-size:1.25rem; line-height:1.4; font-weight:600; color:var(--fg); }
+
+  .attr{ position:relative; z-index:1; padding:0 18px 4px; font-size:.72rem; line-height:1.4; color:rgba(233,226,245,.55); text-align:center; min-height:0; }
+  .attr:empty{ display:none; }
+  .attr a{ color:rgba(233,226,245,.78); }
+  .attr .attr-avatar{ width:16px; height:16px; margin-right:5px; border-radius:50%; object-fit:cover; vertical-align:-3px; background:rgba(255,255,255,.12); }
+  footer{ display:flex; align-items:center; justify-content:center; gap:14px; padding:10px 16px 18px; }
+  .btn{
+    display:flex; align-items:center; justify-content:center; width:48px; height:48px; padding:0; border-radius:50%;
+    background:var(--panel-bg); color:var(--fg); cursor:pointer;
+    border:1.5px solid color-mix(in srgb, var(--fg) 26%, transparent);
+    box-shadow:0 8px 22px -8px rgba(0,0,0,.8); transition:transform .12s, background-color .2s;
+  }
+  .btn:hover:not(:disabled){ background:color-mix(in srgb, var(--panel-bg) 86%, var(--fg)); }
+  .btn:active:not(:disabled){ transform:scale(.92); }
+  .btn:disabled{ opacity:.35; cursor:default; }
+  .btn:focus-visible{ outline:2px solid var(--accent2); outline-offset:2px; }
+  .btn svg{ width:23px; height:23px; fill:currentColor; stroke:none; }
+</style>
+</head>
+<body>
+  <div class="bg" aria-hidden="true"><img id="bg-img" alt=""></div>
+
+  <header>
+    <div class="cover" id="cover"></div>
+    <div class="meta">
+      <div class="title" id="title"></div>
+      <div class="artist" id="artist"></div>
+    </div>
+  </header>
+
+  <main>
+    <div class="lyrics-wrap" id="lyricsWrap" data-renderer="spicy" data-lyrics-font="ui"></div>
+    <div class="empty" id="empty"></div>
+  </main>
+
+  <div class="attr" id="attr"></div>
+
+  <footer>
+    <button class="btn" id="btn-prev" type="button" disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg>
+    </button>
+    <button class="btn" id="btn-play" type="button" disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true" id="play-icon"><path d="M8 5v14l11-7z"/></svg>
+    </button>
+    <button class="btn" id="btn-next" type="button" disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg>
+    </button>
+  </footer>
+
+  <script src="spicy-renderer/dist/spicy-renderer.js"></script>
+  <script>
+  (() => {
+    "use strict";
+    /* Esta ventana NO habla con Spotify ni con Spicy Lyrics: recibe todo (letra, tiempo, portada, colores)
+       de la ventana principal de SaltyLyrics por BroadcastChannel (local, no sale de tu navegador)
+       y le manda las órdenes de pausa/anterior/siguiente. */
+    const $ = id => document.getElementById(id);
+    const T = {
+      en: { wait: "Waiting for SaltyLyrics…", closed: "The main SaltyLyrics window was closed.", prev: "Previous", next: "Next", play: "Play", pause: "Pause", none: "No lyrics to show." },
+      es: { wait: "Esperando a SaltyLyrics…", closed: "Se cerró la ventana principal de SaltyLyrics.", prev: "Anterior", next: "Siguiente", play: "Reproducir", pause: "Pausar", none: "No hay letra para mostrar." }
+    };
+    const A = {
+      en: { via: "Lyrics via ", apple: "Lyrics via Apple Music", spotify: "Lyrics via Spotify", lrclib: "Lyrics via LRCLIB", unknown: "unknown provider", up: " — uploaded by ", upsync: " — uploaded and synced by ", sync: " — synced by ", syncc: ", synced by " },
+      es: { via: "Letra vía ", apple: "Letra vía Apple Music", spotify: "Letra vía Spotify", lrclib: "Letra vía LRCLIB", unknown: "proveedor desconocido", up: " — subida por ", upsync: " — subida y sincronizada por ", sync: " — sincronizada por ", syncc: ", sincronizada por " }
+    };
+    let lang = "en";
+    try { lang = localStorage.getItem("spicy_lang") === "es" ? "es" : "en"; } catch {}
+    const t = k => (T[lang] || T.en)[k];
+
+    const ICON_PLAY = '<path d="M8 5v14l11-7z"/>';
+    const ICON_PAUSE = '<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/>';
+
+    const ch = new BroadcastChannel("saltylyrics-popup");
+    const wrap = $("lyricsWrap"), empty = $("empty");
+    const clock = { posMs: 0, playing: false, epochAt: Date.now(), durationMs: 0, offsetMs: 0 };
+    const posNow = () => {
+      let p = clock.posMs + (clock.playing ? Date.now() - clock.epochAt : 0);
+      return clock.durationMs ? Math.min(p, clock.durationMs) : p;
+    };
+    let spicy = null, lastRev = null, lastCover = null, simple = false;
+
+    function applyLangTexts() {
+      document.documentElement.lang = lang;
+      $("btn-prev").title = $("btn-prev").ariaLabel = t("prev");
+      $("btn-next").title = $("btn-next").ariaLabel = t("next");
+      setPlayUI();
+      if (empty.style.display !== "none" && !spicy && !wrap.querySelector(".static")) empty.textContent = t("wait");
+      if (typeof renderAttr === "function") renderAttr(lastBody);
+    }
+    function setPlayUI() {
+      $("play-icon").innerHTML = clock.playing ? ICON_PAUSE : ICON_PLAY;
+      $("btn-play").title = $("btn-play").ariaLabel = clock.playing ? t("pause") : t("play");
+    }
+    function applyVars(vars) {
+      if (!vars) return;
+      for (const k in vars) if (vars[k]) document.documentElement.style.setProperty(k, vars[k]);
+    }
+    function applyTrack(tr) {
+      if (!tr) return;
+      $("title").textContent = tr.title || "";
+      $("artist").textContent = tr.artist || "";
+      document.title = (tr.title ? tr.title + " · " : "") + "SaltyLyrics";
+      if (tr.cover !== lastCover) {
+        lastCover = tr.cover;
+        $("cover").style.backgroundImage = tr.cover ? 'url("' + tr.cover + '")' : "none";
+        const img = $("bg-img");
+        if (tr.cover) { img.src = tr.cover; img.classList.add("is-on"); } else img.classList.remove("is-on");
+      }
+    }
+    function applyClock(c, btn) {
+      if (c) { Object.assign(clock, c); setPlayUI(); }
+      if (btn) {
+        $("btn-prev").disabled = !btn.prev;
+        $("btn-next").disabled = !btn.next;
+        $("btn-play").disabled = !btn.play;
+      }
+    }
+
+    /* Créditos (reglas de la API): siempre el proveedor; si la fuente es la comunidad de Spicy Lyrics,
+       también quien subió y quien sincronizó la letra, con su avatar. Nunca se pinta un crédito vacío. */
+    let lastBody = null;
+    function avatarImg(url) {
+      if (typeof url !== "string" || !/^https:\/\//.test(url)) return null;
+      const img = document.createElement("img");
+      img.className = "attr-avatar"; img.alt = ""; img.width = 16; img.height = 16;
+      img.loading = "lazy"; img.referrerPolicy = "no-referrer";
+      img.src = url.replace(/([?&])size=\d+/, "$1size=64");
+      img.addEventListener("error", () => img.remove());
+      return img;
+    }
+    function renderAttr(body) {
+      const box = $("attr"); box.textContent = "";
+      if (!body || !body.source) return;
+      const S = A[lang] || A.en;
+      const add = x => box.append(x);
+      const person = p => {
+        if (!p || !p.username) return;
+        const holder = p.url ? document.createElement("a") : document.createElement("span");
+        if (p.url) { holder.href = p.url; holder.target = "_blank"; holder.rel = "noopener"; }
+        const av = avatarImg(p.avatar); if (av) holder.append(av);
+        holder.append(p.username); box.append(holder);
+      };
+      if (body.source === "spicy_lyrics") {
+        const at = body.UploadAttribution || {}, up = at.Uploader, mk = at.Maker;
+        const strong = document.createElement("strong"); strong.textContent = "Spicy Lyrics";
+        add(S.via); box.append(strong);
+        if (up && mk && up.username && mk.username && up.username === mk.username) { add(S.upsync); person(up); }
+        else {
+          if (up && up.username) { add(S.up); person(up); }
+          if (mk && mk.username) { add(up && up.username ? S.syncc : S.sync); person(mk); }
+        }
+      } else if (body.source === "apple_music") add(S.apple);
+      else if (body.source === "spotify") add(S.spotify);
+      else if (body.source === "lrclib") add(S.lrclib);
+      else add(S.via + S.unknown);
+    }
+
+    function destroyLyrics() {
+      if (spicy) { try { spicy.destroy(); } catch {} spicy = null; }
+      wrap.querySelectorAll(".static").forEach(n => n.remove());
+    }
+    function lineText(e) {
+      if (!e) return "";
+      if (e.Lead && Array.isArray(e.Lead.Syllables)) return e.Lead.Syllables.map(s => s.Text || "").join("");
+      return typeof e.Text === "string" ? e.Text : "";
+    }
+    function renderStatic(body) {
+      const box = document.createElement("div");
+      box.className = "static";
+      (body.Content || body.Lines || []).forEach(e => {
+        const txt = lineText(e).trim();
+        if (!txt) return;
+        const p = document.createElement("p"); p.textContent = txt; box.appendChild(p);
+      });
+      wrap.appendChild(box);
+      empty.style.display = "none";
+    }
+    function showLyrics(body, msg) {
+      destroyLyrics();
+      lastBody = body || null; renderAttr(lastBody);
+      if (!body) { empty.textContent = msg || t("wait"); empty.style.display = "flex"; return; }
+      empty.style.display = "none";
+      if (body.Type === "Static" || !window.SpicyRenderer || typeof window.SpicyRenderer.create !== "function") { renderStatic(body); return; }
+      try {
+        spicy = window.SpicyRenderer.create(wrap, {
+          getTimeMs: () => posNow() + clock.offsetMs,
+          isPlaying: () => clock.playing,
+          simple,                                         // "Letras simples" (Configuración → Letras)
+          onSeek: ms => ch.postMessage({ t: "seek", ms })
+        });
+        if (!spicy.render(body)) throw new Error("sin letra");
+      } catch (err) {
+        console.warn("SaltyLyrics (ventana emergente): se muestra la letra sin animación.", err);
+        destroyLyrics(); renderStatic(body);
+      }
+    }
+
+    /* El renderizador Spicy NO tiene bucle propio: quien lo usa debe llamar a sync() en cada frame
+       (la app principal lo hace con su requestAnimationFrame). Esta ventana hace lo mismo con el suyo. */
+    const loop = () => { if (spicy) { try { spicy.sync(); } catch {} } requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+
+    ch.onmessage = e => {
+      const m = e.data;
+      if (!m || typeof m !== "object") return;
+      if (m.t === "full") {
+        if (m.lang && m.lang !== lang) { lang = m.lang === "es" ? "es" : "en"; applyLangTexts(); }
+        if (typeof m.simple === "boolean") simple = m.simple;
+        applyVars(m.vars); applyTrack(m.track); applyClock(m.clock, m.btn);
+        if (m.body !== undefined && m.rev !== lastRev) { lastRev = m.rev; showLyrics(m.body, m.msg); }
+      } else if (m.t === "clock") {
+        applyClock(m.clock, m.btn);
+      } else if (m.t === "bye") {
+        destroyLyrics(); empty.textContent = t("closed"); empty.style.display = "flex";
+        applyClock(null, { prev: false, next: false, play: false });
+      } else if (m.t === "main-ready") {
+        ch.postMessage({ t: "hello" });
+      } else if (m.t === "close") {                 // la app principal pidió traer la letra de vuelta
+        try { (window.parent && window.parent !== window ? window.parent : window).close(); } catch {}
+      }
+    };
+    $("btn-prev").addEventListener("click", () => ch.postMessage({ t: "cmd", cmd: "prev" }));
+    $("btn-next").addEventListener("click", () => ch.postMessage({ t: "cmd", cmd: "next" }));
+    $("btn-play").addEventListener("click", () => ch.postMessage({ t: "cmd", cmd: "toggle" }));
+    document.addEventListener("keydown", e => {
+      if (e.code === "Space" && !e.target.closest("button")) { e.preventDefault(); ch.postMessage({ t: "cmd", cmd: "toggle" }); }
+    });
+    window.addEventListener("pagehide", () => ch.postMessage({ t: "popup-closed" }));
+
+    applyLangTexts();
+    empty.textContent = t("wait"); empty.style.display = "flex";
+    ch.postMessage({ t: "hello" });
+    setInterval(() => ch.postMessage({ t: "ping" }), 3000);   // latido: la app sabe que esta ventana sigue abierta
+  })();
+  </script>
+</body>
+</html>

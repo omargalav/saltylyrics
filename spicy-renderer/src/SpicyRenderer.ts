@@ -11,7 +11,6 @@
 import { findSpicyScrollIndex } from "./active-line";
 import {
 	createSpicyAnimator,
-	type SlmAnimation,
 	type SpringSet,
 } from "./createSpicyAnimator";
 import { buildLines } from "./dom";
@@ -47,7 +46,6 @@ export class SpicyLyricsRenderer implements SpicyRendererInstance {
 	private wordNodes = new Map<string, HTMLElement>();
 	private springs = new Map<string, SpringSet>();
 	private lineGlowSprings = new Map<string, Spring>();
-	private slmAnimations = new Map<string, SlmAnimation>();
 	private lastTime = { current: performance.now() };
 
 	private animate: Animate | null = null;
@@ -113,7 +111,6 @@ export class SpicyLyricsRenderer implements SpicyRendererInstance {
 			wordNodes: this.wordNodes,
 			springs: this.springs,
 			lineGlowSprings: this.lineGlowSprings,
-			slmAnimations: this.slmAnimations,
 			lastTime: this.lastTime,
 			isPlaying: this.options.isPlaying,
 		});
@@ -170,18 +167,11 @@ export class SpicyLyricsRenderer implements SpicyRendererInstance {
 	private resetState() {
 		this.scroll?.dispose();
 		this.scroll = null;
-		// Al salir de una letra en modo simple, las animaciones Web Animations
-		// de cada palabra deben cancelarse y su variable CSS limpiarse.
-		for (const [key, state] of this.slmAnimations) {
-			state.animation?.cancel();
-			this.wordNodes.get(key)?.style.removeProperty("--spicy-slm-gradient-position");
-		}
 		this.lines = [];
 		this.lineNodes = new Map();
 		this.wordNodes = new Map();
 		this.springs = new Map();
 		this.lineGlowSprings = new Map();
-		this.slmAnimations = new Map();
 		this.animate = null;
 		this.lastT = null;
 		this.dirty = true;
